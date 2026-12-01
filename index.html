@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Тапалка</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<!-- Подключаем библиотеку Supabase -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root {
@@ -346,7 +345,6 @@
   </div>
 </section>
 
-<!-- МОДАЛКА ИМЕНИ -->
 <div class="modal-backdrop" id="nameModal" hidden>
   <div class="modal">
     <h2 id="modalTitle"></h2>
@@ -357,7 +355,6 @@
   </div>
 </div>
 
-<!-- МОДАЛКА СБРОСА -->
 <div class="modal-backdrop" id="resetModal" hidden>
   <div class="modal">
     <h2 id="resetModalTitle">Сброс прогресса</h2>
@@ -374,21 +371,18 @@
 (function () {
   'use strict';
 
-  /* ============================================================
-     ВНИМАНИЕ! ВСТАВЬ СВОИ ДАННЫЕ ОТ SUPABASE ЗДЕСЬ!
-     ============================================================ */
-  const SUPABASE_URL = 'ТВОЙ_PROJECT_URL'; // Например: https://abcd.supabase.co
-  const SUPABASE_KEY = 'ТВОЙ_ANON_KEY';    // Например: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+  // ТВОИ КЛЮЧИ ОТ SUPABASE
+  const SUPABASE_URL = 'https://xscdduzlixwfgcoygkyj.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_RXkLCD-vNJz_RK9_WNIdFw_RpzV1H6I';
 
-  // Инициализация Supabase (если ты забыл вставить ключи, игра будет работать локально)
   let supabase = null;
-  if (SUPABASE_URL !== 'ТВОЙ_PROJECT_URL' && window.supabase) {
+  if (window.supabase) {
     supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   }
 
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   let tgUser = null;
-  let tgId = null; // Уникальный ID игрока
+  let tgId = null;
 
   if (tg) {
     try {
@@ -401,7 +395,8 @@
       if (tgUser && tgUser.id) tgId = String(tgUser.id);
     } catch (e) { console.warn('TG init', e); }
   }
-  // Если мы не в Телеграме (тестируем в браузере), создаем случайный ID и сохраняем его
+  
+  // Если мы не в Телеграме, создаем тестовый ID
   if (!tgId) {
     tgId = localStorage.getItem('test_tg_id');
     if (!tgId) {
@@ -459,7 +454,6 @@
       lbHint:'Топ-50 игроков со всего мира',
       upg:{ click1:['Сила клика','+1 к клику'], click2:['Тыкалка','+2 к клику'],
             auto1:['Ферма тыкалок','+1 в секунду'], click3:['Таполка','+4 к клику'] } },
-    // ... (остальные языки оставляем как были, они не меняются) ...
     en:{ title:'TAPALKA', balance:'Balance', perClick:'Per click', perSecond:'Per second',
       tabUpgrades:'Upgrades', tabPlayers:'Players', tabSettings:'Settings',
       nameTitle:'Your name', nameHint:'3–16 chars: letters, digits, _',
@@ -474,8 +468,6 @@
       upg:{ click1:['Click Power','+1 per click'], click2:['Tapper','+2 per click'],
             auto1:['Tapper Farm','+1 per second'], click3:['Slipper','+4 per click'] } }
   };
-  // Фолбэк для остальных языков, если их нет в объекте (для компактности кода)
-  const fallbackLang = 'en';
   ['es','zh','hi','ar','pt','bn','fr','de','ja','ko','tr','it','id'].forEach(code => {
     if (!I18N[code]) I18N[code] = I18N.en; 
   });
@@ -563,13 +555,11 @@
 
   const NAME_RE = /^[\p{L}\p{N}_]{3,16}$/u;
   
-  // Глобальная проверка имени через Supabase
   async function trySetName(raw) {
     const name = raw.trim();
     if (!NAME_RE.test(name)) return 'invalid';
 
     if (supabase) {
-      // Проверяем, есть ли уже такой ник в базе у ДРУГОГО игрока
       const { data, error } = await supabase
         .from('players')
         .select('tg_id')
@@ -583,8 +573,6 @@
     state.nickname = name;
     persist();
     updatePlayerDisplay();
-    
-    // Сразу отправляем в базу
     syncScoreToDB();
     return null;
   }
@@ -772,31 +760,21 @@
     }
   }
 
-  // ==========================================
-  // ОБЛАЧНЫЙ РЕЙТИНГ (SUPABASE)
-  // ==========================================
-  
   let syncTimeout = null;
   function syncScoreToDB() {
     if (!supabase || !state.nickname) return;
-    
-    // Дебаунс: отправляем не чаще, чем раз в 3 секунды, чтобы не забанили API
     clearTimeout(syncTimeout);
     syncTimeout = setTimeout(async () => {
       try {
-        const { error } = await supabase
-          .from('players')
-          .upsert({
-            tg_id: tgId,
-            name: state.nickname,
-            score: Math.floor(state.score),
-            lang: state.lang,
-            updated_at: new Date().toISOString()
-          }, { onConflict: 'tg_id' });
-        
-        if (error) console.warn("Ошибка синхронизации:", error.message);
+        await supabase.from('players').upsert({
+          tg_id: tgId,
+          name: state.nickname,
+          score: Math.floor(state.score),
+          lang: state.lang,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'tg_id' });
       } catch (e) { console.warn(e); }
-    }, 3000);
+    }, 2000);
   }
 
   async function renderLeaderboard() {
@@ -804,14 +782,12 @@
     el.innerHTML = '<div class="lb-empty">Загрузка...</div>';
 
     if (!supabase) {
-      el.innerHTML = '<div class="lb-empty">Нет подключения к базе данных.<br>Проверь ключи Supabase в коде.</div>';
+      el.innerHTML = '<div class="lb-empty">Нет подключения к базе данных.</div>';
       return;
     }
 
-    // Сначала закидываем свой результат, чтобы он точно был в базе
     await syncScoreToDB();
 
-    // Запрашиваем топ-50
     const { data, error } = await supabase
       .from('players')
       .select('*')
@@ -819,7 +795,7 @@
       .limit(50);
 
     if (error || !data) {
-      el.innerHTML = '<div class="lb-empty">Ошибка загрузки рейтинга</div>';
+      el.innerHTML = '<div class="lb-empty">Ошибка загрузки рейтинга. Проверь таблицу в Supabase.</div>';
       return;
     }
 
@@ -830,7 +806,6 @@
       const isMe = (p.tg_id === tgId);
       const row = document.createElement('div');
       row.className = 'lb-row' + (isMe ? ' me' : '') + (i < 3 ? ' top' + (i+1) : '');
-      
       const rank = i < 3 ? medals[i] : String(i + 1);
       
       row.innerHTML =
@@ -848,10 +823,6 @@
       '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
     }[c]));
   }
-
-  // ==========================================
-  // МОДАЛКИ
-  // ==========================================
 
   function openNameModal() {
     const input = $('nameInput');
@@ -957,8 +928,6 @@
     if (inc > 0) {
       state.score += inc * dt;
       render();
-      
-      // Автосохранение локально и в облако
       if (now - lastSave > 2000) { persist(); lastSave = now; }
       if (now - lastSync > 10000) { syncScoreToDB(); lastSync = now; }
     }
@@ -968,7 +937,6 @@
   $('clickBtn').addEventListener('click', doClick);
   window.addEventListener('beforeunload', () => {
     persist();
-    // При закрытии делаем финальный пуш в базу (без дебаунса)
     if (supabase && state.nickname) {
       supabase.from('players').upsert({
         tg_id: tgId, name: state.nickname, score: Math.floor(state.score), lang: state.lang
@@ -976,13 +944,11 @@
     }
   });
 
-  // СТАРТ
   try {
     autoAssignName();
     applyLang();
     switchTab('upgrades');
     requestAnimationFrame(loop);
-    // Отправляем счет при старте
     syncScoreToDB();
   } catch (err) {
     console.error('[Tapalka] startup error:', err);
