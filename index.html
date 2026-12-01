@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Тапалка</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg:#0b1020; --bg2:#1e2a52; --text:#e8ecff; --muted:#8b95c9;
+    --accent:#6ee7ff; --gold:#fbbf24; --danger:#f87171;
+    --card:rgba(255,255,255,0.05); --cardHover:rgba(255,255,255,0.09);
+    --border:rgba(255,255,255,0.09);
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body {
+    background: radial-gradient(circle at 50% 0%, var(--bg2) 0%, var(--bg) 60%);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; user-select: none;
+    overflow-x: hidden;
+  }
+  body {
+    padding: max(10px, env(safe-area-inset-top, 0px)) 10px max(16px, env(safe-area-inset-bottom, 0px));
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+
+  header {
+    width:100%; max-width:640px;
+    display:flex; justify-content:space-between; align-items:center; gap:8px;
+  }
+  h1 {
+    font-size: 22px; letter-spacing: 1px;
+    background: linear-gradient(90deg,#6ee7ff,#a78bfa,#f472b6);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .lang-label {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 6px 8px;
+    font-size: 13px; color: #c7d2fe;
+  }
+  .lang-label select {
+    background: transparent; color: var(--text);
+    border: none; outline: none; cursor: pointer;
+    font-size: 13px; padding: 2px; max-width: 110px;
+  }
+  .lang-label option { background: #1e2a52; color: var(--text); }
+
+  .stats { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; width:100%; max-width:640px; }
+  .stat {
+    flex:1; min-width:90px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 8px 10px; text-align: center;
+  }
+  .stat .label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .stat .value { font-size: 18px; font-weight: 700; color: var(--accent); }
+
+  .player-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(110,231,255,0.1);
+    border: 1px solid rgba(110,231,255,0.3);
+    border-radius: 100px; padding: 5px 12px;
+    font-size: 13px; color: var(--accent); font-weight: 600;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .player-badge:hover { background: rgba(110,231,255,0.15); }
+  .player-badge[hidden] { display: none; }
+  .player-badge .pencil { font-size: 11px; opacity: 0.7; }
+
+  .tabs {
+    display: flex; gap: 4px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 12px; padding: 4px;
+    width: 100%; max-width: 640px;
+  }
+  .tab-btn {
+    flex: 1; padding: 10px 6px;
+    border: none; background: transparent;
+    color: var(--muted); font-size: 12px; font-weight: 600;
+    font-family: inherit; border-radius: 9px; cursor: pointer;
+    transition: all 0.15s;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    touch-action: manipulation;
+  }
+  .tab-btn.active {
+    background: linear-gradient(135deg, rgba(59,130,246,0.4), rgba(109,40,217,0.4));
+    color: var(--text);
+    box-shadow: inset 0 0 0 1px rgba(110,231,255,0.3);
+  }
+  .tab-btn .tab-icon { font-size: 18px; }
+
+  .panel {
+    width: 100%; max-width: 640px;
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+  }
+  .panel[hidden] { display: none !important; }
+
+  .click-area {
+    position: relative;
+    width: 200px; height: 200px;
+    display: flex; align-items: center; justify-content: center;
+    margin: 8px 0;
+  }
+  .click-btn {
+    --glow: rgba(110,231,255,0.55);
+    width: 170px; height: 170px;
+    border-radius: 50%; border: none; cursor: pointer;
+    font-size: 60px;
+    text-shadow: 0 2px 14px rgba(0,0,0,0.55);
+    box-shadow: 0 0 40px var(--glow), inset 0 -8px 20px rgba(0,0,0,0.35);
+    transition: transform 0.08s ease;
+    animation: pulse 2.5s ease-in-out infinite;
+    background: radial-gradient(circle at 35% 30%, #7dd3fc, #3b82f6 55%, #6d28d9);
+    touch-action: manipulation;
+  }
+  .click-btn:active { transform: scale(0.9); }
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 40px var(--glow), inset 0 -8px 20px rgba(0,0,0,0.35); }
+    50%     { box-shadow: 0 0 70px var(--glow), inset 0 -8px 20px rgba(0,0,0,0.35); }
+  }
+  .floating {
+    position: absolute; pointer-events: none;
+    font-weight: 700; color: #a7f3d0; font-size: 20px;
+    animation: floatUp 0.9s ease-out forwards;
+    text-shadow: 0 0 10px rgba(167,243,208,0.8);
+    transform: translate(-50%, 0);
+  }
+  @keyframes floatUp {
+    0%   { opacity: 1; transform: translate(-50%,0) scale(1); }
+    100% { opacity: 0; transform: translate(-50%,-70px) scale(1.4); }
+  }
+
+  .shop {
+    display: grid; grid-template-columns: 1fr;
+    gap: 10px; width: 100%;
+  }
+  @media (min-width: 560px) { .shop { grid-template-columns: 1fr 1fr; } }
+  .card {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 12px 14px;
+    cursor: pointer; transition: all 0.15s;
+    touch-action: manipulation;
+  }
+  .card:active { transform: scale(0.98); }
+  .card.affordable { border-color: rgba(110,231,255,0.6); }
+  .card.affordable:hover { background: var(--cardHover); }
+  .card.locked { opacity: 0.55; }
+  .card-icon { font-size: 30px; flex-shrink: 0; }
+  .card-body { flex: 1; min-width: 0; }
+  .card-name { font-weight: 700; font-size: 15px; }
+  .card-desc { font-size: 12px; color: var(--muted); margin: 2px 0 4px; }
+  .card-cost { font-size: 13px; color: var(--gold); font-weight: 600; }
+  .card-level {
+    font-size: 12px; color: #a5b4fc; font-weight: 700;
+    background: rgba(165,180,252,0.12);
+    padding: 5px 10px; border-radius: 8px; flex-shrink: 0;
+  }
+
+  .leaderboard { width: 100%; display: flex; flex-direction: column; gap: 6px; }
+  .lb-row {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px 14px; font-size: 14px;
+  }
+  .lb-row.me {
+    background: rgba(110,231,255,0.1);
+    border-color: rgba(110,231,255,0.5);
+  }
+  .lb-rank {
+    font-weight: 700; color: var(--muted);
+    min-width: 32px; text-align: center;
+  }
+  .lb-row.top1 .lb-rank { color: #fbbf24; font-size: 18px; }
+  .lb-flag {
+    font-size: 22px; flex-shrink: 0;
+    line-height: 1; user-select: none;
+  }
+  .lb-name { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lb-row.me .lb-name { color: var(--accent); }
+  .lb-score { font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .lb-empty {
+    text-align: center; color: var(--muted);
+    padding: 30px 20px; font-size: 14px; line-height: 1.5;
+  }
+  .lb-hint {
+    font-size: 12px; color: var(--muted);
+    text-align: center; padding: 8px 12px;
+    background: rgba(255,255,255,0.03);
+    border: 1px dashed rgba(255,255,255,0.1);
+    border-radius: 10px; line-height: 1.4;
+  }
+
+  .settings-box { width: 100%; display: flex; flex-direction: column; gap: 10px; }
+  .setting-group {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px;
+  }
+  .setting-group h3 {
+    font-size: 12px; color: #c7d2fe;
+    margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .setting-group .desc { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+  .current-name { font-size: 15px; font-weight: 700; color: var(--accent); margin-bottom: 10px; }
+  .current-name .flag { font-size: 18px; margin-right: 4px; }
+  .btn {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.14);
+    color: var(--text);
+    padding: 10px 16px; border-radius: 10px;
+    font-size: 14px; font-weight: 600;
+    cursor: pointer; font-family: inherit;
+    transition: all 0.15s;
+    touch-action: manipulation;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn:hover { background: rgba(255,255,255,0.14); }
+  .btn.danger { color: var(--danger); border-color: rgba(248,113,113,0.35); }
+  .btn.danger:hover { background: rgba(248,113,113,0.15); }
+  .btn.primary {
+    background: linear-gradient(135deg, #3b82f6, #6d28d9);
+    border: none; color: white;
+    box-shadow: 0 4px 20px rgba(59,130,246,0.4);
+    width: 100%;
+  }
+  .btn.primary:hover { filter: brightness(1.12); }
+
+  .modal-backdrop {
+    position: fixed; inset: 0;
+    background: rgba(6,10,25,0.85);
+    backdrop-filter: blur(6px);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 50; padding: 16px;
+    overflow-y: auto;
+  }
+  .modal-backdrop[hidden] { display: none !important; }
+  .modal {
+    background: linear-gradient(180deg, #1a2547, #131a33);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 18px; padding: 22px;
+    width: 100%; max-width: 380px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+    display: flex; flex-direction: column; gap: 12px;
+    max-height: calc(100vh - 32px); overflow-y: auto;
+  }
+  .modal h2 { font-size: 20px; color: #c7d2fe; }
+  .modal input {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 10px; padding: 12px 14px;
+    font-size: 16px; color: var(--text); outline: none;
+    transition: border-color 0.15s;
+  }
+  .modal input:focus { border-color: var(--accent); }
+  .modal .hint { font-size: 13px; color: var(--muted); line-height: 1.4; }
+  .modal .err { font-size: 13px; color: var(--danger); }
+  .modal .err:empty { display: none; }
+  .modal .score-change {
+    text-align: center; font-size: 18px; font-weight: 700;
+    color: var(--gold); padding: 12px;
+    background: rgba(251,191,36,0.08);
+    border-radius: 10px;
+    border: 1px solid rgba(251,191,36,0.2);
+  }
+  .modal-actions { display: flex; gap: 8px; margin-top: 4px; }
+  .modal-actions .btn { flex: 1; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1 id="uiTitle">ТАПАЛКА</h1>
+  <label class="lang-label">
+    <span>🌐</span>
+    <select id="langSelect" aria-label="Language"></select>
+  </label>
+</header>
+
+<div class="stats">
+  <div class="stat"><div class="label" id="lblBalance">Баланс</div><div class="value" id="valBalance">0</div></div>
+  <div class="stat"><div class="label" id="lblPerClick">За клик</div><div class="value" id="valPerClick">1</div></div>
+  <div class="stat"><div class="label" id="lblPerSec">В секунду</div><div class="value" id="valPerSec">0</div></div>
+</div>
+
+<div class="player-badge" id="playerBadge" hidden>
+  👤 <span id="playerName">—</span> <span class="pencil">✏️</span>
+</div>
+
+<nav class="tabs">
+  <button class="tab-btn active" data-tab="upgrades">
+    <span class="tab-icon">🖱️</span>
+    <span id="tabUpgrades">Улучшения</span>
+  </button>
+  <button class="tab-btn" data-tab="players">
+    <span class="tab-icon">🏆</span>
+    <span id="tabPlayers">Игроки</span>
+  </button>
+  <button class="tab-btn" data-tab="settings">
+    <span class="tab-icon">⚙️</span>
+    <span id="tabSettings">Настройки</span>
+  </button>
+</nav>
+
+<section class="panel" data-panel="upgrades">
+  <div class="click-area" id="clickArea">
+    <button class="click-btn" id="clickBtn" aria-label="Click">🪙</button>
+  </div>
+  <div class="shop" id="shop"></div>
+</section>
+
+<section class="panel" data-panel="players" hidden>
+  <div class="leaderboard" id="leaderboard"></div>
+  <div class="lb-hint" id="lbHint"></div>
+</section>
+
+<section class="panel" data-panel="settings" hidden>
+  <div class="settings-box">
+    <div class="setting-group">
+      <h3 id="setNameTitle">Имя игрока</h3>
+      <div class="current-name" id="settingsCurrentName">—</div>
+      <button class="btn primary" id="changeNameBtn">Сменить имя</button>
+    </div>
+    <div class="setting-group">
+      <h3 id="setLangTitle">Язык и страна</h3>
+      <div class="desc" id="setLangDesc">Флаг страны = выбранный язык.</div>
+      <label class="lang-label">
+        <span>🌐</span>
+        <select id="langSelectSettings"></select>
+      </label>
+    </div>
+    <div class="setting-group">
+      <h3 id="setResetTitle">Сброс</h3>
+      <div class="desc" id="setResetDesc">Обнулит баланс и улучшения. Имя останется.</div>
+      <button class="btn danger" id="resetBtn">Сбросить</button>
+    </div>
+  </div>
+</section>
+
+<!-- МОДАЛКА ИМЕНИ -->
+<div class="modal-backdrop" id="nameModal" hidden>
+  <div class="modal">
+    <h2 id="modalTitle"></h2>
+    <input id="nameInput" type="text" maxlength="16" autocomplete="off" spellcheck="false" autocapitalize="off">
+    <div class="hint" id="modalHint"></div>
+    <div class="err" id="modalErr"></div>
+    <button class="btn primary" id="modalBtn" type="button"></button>
+  </div>
+</div>
+
+<!-- МОДАЛКА СБРОСА -->
+<div class="modal-backdrop" id="resetModal" hidden>
+  <div class="modal">
+    <h2 id="resetModalTitle">Сброс прогресса</h2>
+    <div class="hint" id="resetModalHint"></div>
+    <div class="score-change" id="resetModalScore">0 → 0</div>
+    <div class="modal-actions">
+      <button class="btn" id="resetCancelBtn" type="button">Отмена</button>
+      <button class="btn danger" id="resetConfirmBtn" type="button">Сбросить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  let tgUser = null;
+  if (tg) {
+    try {
+      tg.ready();
+      tg.expand();
+      if (tg.setHeaderColor) tg.setHeaderColor('#0b1020');
+      if (tg.setBackgroundColor) tg.setBackgroundColor('#0b1020');
+      if (tg.enableClosingConfirmation) tg.enableClosingConfirmation();
+      tgUser = tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user : null;
+    } catch (e) { console.warn('TG init', e); }
+  }
+  function haptic(kind) {
+    if (!tg || !tg.HapticFeedback) return;
+    try {
+      if (kind === 'light') tg.HapticFeedback.impactOccurred('light');
+      else if (kind === 'success') tg.HapticFeedback.notificationOccurred('success');
+      else if (kind === 'error') tg.HapticFeedback.notificationOccurred('error');
+    } catch (e) {}
+  }
+
+  const LANGS = [
+    { code:'ru', name:'Русский',  emoji:'🇷🇺', flag:{ dir:'v', cs:['#ffffff','#0039a6','#d52b1e'] } },
+    { code:'en', name:'English',  emoji:'🇬🇧', flag:{ dir:'v', cs:['#012169','#ffffff','#c8102e'] } },
+    { code:'es', name:'Español',  emoji:'🇪🇸', flag:{ dir:'v', cs:['#aa151b','#f1bf00','#aa151b'] } },
+    { code:'zh', name:'中文',      emoji:'🇨🇳', flag:{ dir:'v', cs:['#de2910','#de2910','#ffde00'] } },
+    { code:'hi', name:'हिन्दी',     emoji:'🇮🇳', flag:{ dir:'v', cs:['#ff9933','#ffffff','#138808'] } },
+    { code:'ar', name:'العربية',   emoji:'🇸🇦', flag:{ dir:'v', cs:['#006c35','#0a8a4d','#006c35'] } },
+    { code:'pt', name:'Português', emoji:'🇧🇷', flag:{ dir:'v', cs:['#009c3b','#ffdf00','#002776'] } },
+    { code:'bn', name:'বাংলা',     emoji:'🇧🇩', flag:{ radial:true, cs:['#f42a41','#006a4e'] } },
+    { code:'fr', name:'Français',  emoji:'🇫🇷', flag:{ dir:'h', cs:['#002395','#ffffff','#ed2939'] } },
+    { code:'de', name:'Deutsch',   emoji:'🇩🇪', flag:{ dir:'v', cs:['#000000','#dd0000','#ffce00'] } },
+    { code:'ja', name:'日本語',     emoji:'🇯🇵', flag:{ radial:true, cs:['#bc002d','#ffffff'] } },
+    { code:'ko', name:'한국어',     emoji:'🇰🇷', flag:{ dir:'v', cs:['#ffffff','#cd2e3a','#0047a0'] } },
+    { code:'tr', name:'Türkçe',    emoji:'🇹🇷', flag:{ dir:'v', cs:['#e30a17','#e30a17'] } },
+    { code:'it', name:'Italiano',  emoji:'🇮🇹', flag:{ dir:'h', cs:['#009246','#ffffff','#ce2b37'] } },
+    { code:'id', name:'Indonesia', emoji:'🇮🇩', flag:{ dir:'v', cs:['#ce1126','#ffffff'] } },
+  ];
+  function langEmoji(code) {
+    const L = LANGS.find(l => l.code === code);
+    return L ? L.emoji : '🌐';
+  }
+
+  const CANCEL = { ru:'Отмена', en:'Cancel', es:'Cancelar', zh:'取消', hi:'रद्द करें',
+    ar:'إلغاء', pt:'Cancelar', bn:'বাতিল', fr:'Annuler', de:'Abbrechen',
+    ja:'キャンセル', ko:'취소', tr:'İptal', it:'Annulla', id:'Batal' };
+
+  const I18N = {
+    ru:{ title:'ТАПАЛКА', balance:'Баланс', perClick:'За клик', perSecond:'В секунду',
+      tabUpgrades:'Улучшения', tabPlayers:'Игроки', tabSettings:'Настройки',
+      nameTitle:'Ваше имя', nameHint:'3–16 символов: буквы, цифры, _',
+      nameInvalid:'Недопустимое имя', nameTaken:'Имя уже занято',
+      nameStart:'Сохранить', nameChange:'Сменить имя',
+      setNameTitle:'Имя игрока', setLangTitle:'Язык и страна',
+      setLangDesc:'Флаг страны = выбранный язык.',
+      setResetTitle:'Сброс прогресса', setResetDesc:'Обнулит баланс и улучшения. Имя останется.',
+      resetTitle:'Сбросить прогресс?', resetText:'Баланс, клики и улучшения обнулятся. Имя останется.',
+      reset:'Сбросить', cancel:'Отмена',
+      lbHint:'Здесь будет рейтинг всех игроков. Пока вы один.',
+      upg:{ click1:['Сила клика','+1 к клику'], click2:['Тыкалка','+2 к клику'],
+            auto1:['Ферма тыкалок','+1 в секунду'], click3:['Таполка','+4 к клику'] } },
+
+    en:{ title:'TAPALKA', balance:'Balance', perClick:'Per click', perSecond:'Per second',
+      tabUpgrades:'Upgrades', tabPlayers:'Players', tabSettings:'Settings',
+      nameTitle:'Your name', nameHint:'3–16 chars: letters, digits, _',
+      nameInvalid:'Invalid name', nameTaken:'Name already taken',
+      nameStart:'Save', nameChange:'Change name',
+      setNameTitle:'Player name', setLangTitle:'Language & country',
+      setLangDesc:'Country flag = selected language.',
+      setResetTitle:'Reset progress', setResetDesc:'Resets balance and upgrades. Name stays.',
+      resetTitle:'Reset progress?', resetText:'Balance, clicks and upgrades will reset. Name stays.',
+      reset:'Reset', cancel:'Cancel',
+      lbHint:'Leaderboard of all players. So far only you.',
+      upg:{ click1:['Click Power','+1 per click'], click2:['Tapper','+2 per click'],
+            auto1:['Tapper Farm','+1 per second'], click3:['Slipper','+4 per click'] } },
+
+    es:{ title:'TAPALKA', balance:'Saldo', perClick:'Por clic', perSecond:'Por segundo',
+      tabUpgrades:'Mejoras', tabPlayers:'Jugadores', tabSettings:'Ajustes',
+      nameTitle:'Tu nombre', nameHint:'3–16 caracteres: letras, números, _',
+      nameInvalid:'Nombre no válido', nameTaken:'Nombre ya en uso',
+      nameStart:'Guardar', nameChange:'Cambiar nombre',
+      setNameTitle:'Nombre del jugador', setLangTitle:'Idioma y país',
+      setLangDesc:'Bandera = idioma seleccionado.',
+      setResetTitle:'Reiniciar progreso', setResetDesc:'Reinicia saldo y mejoras. El nombre se mantiene.',
+      resetTitle:'¿Reiniciar progreso?', resetText:'Se reiniciarán saldo, clics y mejoras. El nombre se mantiene.',
+      reset:'Reiniciar', cancel:'Cancelar',
+      lbHint:'Clasificación de todos los jugadores. Por ahora solo tú.',
+      upg:{ click1:['Poder de clic','+1 por clic'], click2:['Toque','+2 por clic'],
+            auto1:['Granja de toques','+1 por segundo'], click3:['Zapatilla','+4 por clic'] } },
+
+    zh:{ title:'ТАПАЛКА · 点击器', balance:'余额', perClick:'每次点击', perSecond:'每秒',
+      tabUpgrades:'升级', tabPlayers:'玩家', tabSettings:'设置',
+      nameTitle:'你的名字', nameHint:'3–16字符：字母、数字、_',
+      nameInvalid:'名称无效', nameTaken:'该名称已被占用',
+      nameStart:'保存', nameChange:'更换名字',
+      setNameTitle:'玩家名称', setLangTitle:'语言与国家',
+      setLangDesc:'国旗 = 所选语言。',
+      setResetTitle:'重置进度', setResetDesc:'重置余额和升级。名字保留。',
+      resetTitle:'重置进度？', resetText:'余额、点击和升级将被重置。名字保留。',
+      reset:'重置', cancel:'取消',
+      lbHint:'所有玩家的排行榜。目前只有你。',
+      upg:{ click1:['点击力量','点击 +1'], click2:['敲击器','点击 +2'],
+            auto1:['点击农场','每秒 +1'], click3:['拖鞋','点击 +4'] } },
+
+    hi:{ title:'ТАПАЛКА · टैपर', balance:'बैलेंस', perClick:'प्रति क्लिक', perSecond:'प्रति सेकंड',
+      tabUpgrades:'अपग्रेड', tabPlayers:'खिलाड़ी', tabSettings:'सेटिंग्स',
+      nameTitle:'आपका नाम', nameHint:'3–16 अक्षर: अक्षर, अंक, _',
+      nameInvalid:'अमान्य नाम', nameTaken:'नाम पहले से लिया गया है',
+      nameStart:'सहेजें', nameChange:'नाम बदलें',
+      setNameTitle:'खिलाड़ी का नाम', setLangTitle:'भाषा और देश',
+      setLangDesc:'झंडा = चुनी गई भाषा।',
+      setResetTitle:'प्रगति रीसेट', setResetDesc:'बैलेंस और अपग्रेड रीसेट होंगे। नाम रहेगा।',
+      resetTitle:'प्रगति रीसेट करें?', resetText:'बैलेंस, क्लिक और अपग्रेड रीसेट होंगे। नाम रहेगा।',
+      reset:'रीसेट', cancel:'रद्द करें',
+      lbHint:'सभी खिलाड़ियों की लीडरबोर्ड। अभी सिर्फ आप हैं।',
+      upg:{ click1:['क्लिक शक्ति','क्लिक +1'], click2:['टैपर','क्लिक +2'],
+            auto1:['टैपर फार्म','प्रति सेकंड +1'], click3:['चप्पल','क्लिक +4'] } },
+
+    ar:{ title:'ТАПАЛКА · نقرات', balance:'الرصيد', perClick:'لكل نقرة', perSecond:'في الثانية',
+      tabUpgrades:'الترقيات', tabPlayers:'اللاعبون', tabSettings:'إعدادات',
+      nameTitle:'اسمك', nameHint:'3–16 حرفًا: حروف، أرقام، _',
+      nameInvalid:'اسم غير صالح', nameTaken:'الاسم مستخدم بالفعل',
+      nameStart:'حفظ', nameChange:'تغيير الاسم',
+      setNameTitle:'اسم اللاعب', setLangTitle:'اللغة والبلد',
+      setLangDesc:'العلم = اللغة المختارة.',
+      setResetTitle:'إعادة تعيين التقدم', setResetDesc:'سيتم إعادة تعيين الرصيد والترقيات. الاسم يبقى.',
+      resetTitle:'إعادة تعيين التقدم؟', resetText:'سيتم إعادة تعيين الرصيد والنقرات والترقيات. الاسم يبقى.',
+      reset:'إعادة تعيين', cancel:'إلغاء',
+      lbHint:'لوحة جميع اللاعبين. حاليًا أنت فقط.',
+      upg:{ click1:['قوة النقر','+1 لكل نقرة'], click2:['ناقر','+2 لكل نقرة'],
+            auto1:['مزرعة النقر','+1 في الثانية'], click3:['شبشب','+4 لكل نقرة'] } },
+
+    pt:{ title:'TAPALKA', balance:'Saldo', perClick:'Por clique', perSecond:'Por segundo',
+      tabUpgrades:'Melhorias', tabPlayers:'Jogadores', tabSettings:'Configurações',
+      nameTitle:'Seu nome', nameHint:'3–16 caracteres: letras, números, _',
+      nameInvalid:'Nome inválido', nameTaken:'Nome já em uso',
+      nameStart:'Salvar', nameChange:'Alterar nome',
+      setNameTitle:'Nome do jogador', setLangTitle:'Idioma e país',
+      setLangDesc:'Bandeira = idioma selecionado.',
+      setResetTitle:'Redefinir progresso', setResetDesc:'Zera saldo e melhorias. O nome permanece.',
+      resetTitle:'Redefinir progresso?', resetText:'Saldo, cliques e melhorias serão zerados. O nome permanece.',
+      reset:'Redefinir', cancel:'Cancelar',
+      lbHint:'Ranking de todos os jogadores. Por enquanto só você.',
+      upg:{ click1:['Força do clique','+1 por clique'], click2:['Tocador','+2 por clique'],
+            auto1:['Fazenda de toques','+1 por segundo'], click3:['Chinelo','+4 por clique'] } },
+
+    bn:{ title:'ТАПАЛКА · ট্যাপার', balance:'ব্যালেন্স', perClick:'প্রতি ক্লিকে', perSecond:'প্রতি সেকেন্ডে',
+      tabUpgrades:'আপগ্রেড', tabPlayers:'খেলোয়াড়', tabSettings:'সেটিংস',
+      nameTitle:'আপনার নাম', nameHint:'৩–১৬ অক্ষর: অক্ষর, সংখ্যা, _',
+      nameInvalid:'অবৈধ নাম', nameTaken:'নামটি ইতিমধ্যে নেওয়া হয়েছে',
+      nameStart:'সংরক্ষণ', nameChange:'নাম পরিবর্তন',
+      setNameTitle:'খেলোয়াড়ের নাম', setLangTitle:'ভাষা ও দেশ',
+      setLangDesc:'পতাকা = নির্বাচিত ভাষা।',
+      setResetTitle:'অগ্রগতি রিসেট', setResetDesc:'ব্যালেন্স ও আপগ্রেড রিসেট হবে। নাম থাকবে।',
+      resetTitle:'অগ্রগতি রিসেট করবেন?', resetText:'ব্যালেন্স, ক্লিক ও আপগ্রেড রিসেট হবে। নাম থাকবে।',
+      reset:'রিসেট', cancel:'বাতিল',
+      lbHint:'সব খেলোয়াড়ের লিডারবোর্ড। এখন শুধু আপনি।',
+      upg:{ click1:['ক্লিক শক্তি','ক্লিকে +1'], click2:['ট্যাপার','ক্লিকে +2'],
+            auto1:['ট্যাপার খামার','প্রতি সেকেন্ডে +1'], click3:['চপ্পল','ক্লিকে +4'] } },
+
+    fr:{ title:'TAPALKA', balance:'Solde', perClick:'Par clic', perSecond:'Par seconde',
+      tabUpgrades:'Améliorations', tabPlayers:'Joueurs', tabSettings:'Paramètres',
+      nameTitle:'Votre nom', nameHint:'3–16 caractères : lettres, chiffres, _',
+      nameInvalid:'Nom invalide', nameTaken:'Nom déjà pris',
+      nameStart:'Enregistrer', nameChange:'Changer de nom',
+      setNameTitle:'Nom du joueur', setLangTitle:'Langue et pays',
+      setLangDesc:'Drapeau = langue sélectionnée.',
+      setResetTitle:'Réinitialiser', setResetDesc:'Remet à zéro solde et améliorations. Le nom reste.',
+      resetTitle:'Réinitialiser la progression ?', resetText:'Solde, clics et améliorations seront remis à zéro. Le nom reste.',
+      reset:'Réinitialiser', cancel:'Annuler',
+      lbHint:'Classement de tous les joueurs. Pour l\'instant, seulement vous.',
+      upg:{ click1:['Puissance de clic','+1 par clic'], click2:['Tapoteur','+2 par clic'],
+            auto1:['Ferme de tapotes','+1 par seconde'], click3:['Pantoufle','+4 par clic'] } },
+
+    de:{ title:'TAPALKA', balance:'Guthaben', perClick:'Pro Klick', perSecond:'Pro Sekunde',
+      tabUpgrades:'Upgrades', tabPlayers:'Spieler', tabSettings:'Einstellungen',
+      nameTitle:'Dein Name', nameHint:'3–16 Zeichen: Buchstaben, Ziffern, _',
+      nameInvalid:'Ungültiger Name', nameTaken:'Name bereits vergeben',
+      nameStart:'Speichern', nameChange:'Name ändern',
+      setNameTitle:'Spielername', setLangTitle:'Sprache & Land',
+      setLangDesc:'Flagge = gewählte Sprache.',
+      setResetTitle:'Fortschritt zurücksetzen', setResetDesc:'Guthaben und Upgrades zurücksetzen. Name bleibt.',
+      resetTitle:'Fortschritt zurücksetzen?', resetText:'Guthaben, Klicks und Upgrades werden zurückgesetzt. Name bleibt.',
+      reset:'Zurücksetzen', cancel:'Abbrechen',
+      lbHint:'Rangliste aller Spieler. Bisher nur du.',
+      upg:{ click1:['Klickkraft','+1 pro Klick'], click2:['Tipper','+2 pro Klick'],
+            auto1:['Tipper-Farm','+1 pro Sekunde'], click3:['Hausschuh','+4 pro Klick'] } },
+
+    ja:{ title:'ТАПАЛКА · タッパー', balance:'残高', perClick:'クリック毎', perSecond:'毎秒',
+      tabUpgrades:'アップグレード', tabPlayers:'プレイヤー', tabSettings:'設定',
+      nameTitle:'あなたの名前', nameHint:'3〜16文字：英数字、_',
+      nameInvalid:'無効な名前', nameTaken:'既に使われています',
+      nameStart:'保存', nameChange:'名前変更',
+      setNameTitle:'プレイヤー名', setLangTitle:'言語と国',
+      setLangDesc:'国旗 = 選択した言語。',
+      setResetTitle:'リセット', setResetDesc:'残高とアップグレードを初期化。名前は残ります。',
+      resetTitle:'進行状況をリセットしますか？', resetText:'残高、クリック、アップグレードがリセットされます。名前は残ります。',
+      reset:'リセット', cancel:'キャンセル',
+      lbHint:'全プレイヤーのランキング。今はあなただけです。',
+      upg:{ click1:['クリック力','クリック +1'], click2:['タッパー','クリック +2'],
+            auto1:['タッパー農場','毎秒 +1'], click3:['スリッパ','クリック +4'] } },
+
+    ko:{ title:'ТАПАЛКА · 태퍼', balance:'잔액', perClick:'클릭당', perSecond:'초당',
+      tabUpgrades:'업그레이드', tabPlayers:'플레이어', tabSettings:'설정',
+      nameTitle:'이름', nameHint:'3~16자: 문자, 숫자, _',
+      nameInvalid:'잘못된 이름', nameTaken:'이미 사용 중',
+      nameStart:'저장', nameChange:'이름 변경',
+      setNameTitle:'플레이어 이름', setLangTitle:'언어 및 국가',
+      setLangDesc:'국기 = 선택한 언어.',
+      setResetTitle:'진행 초기화', setResetDesc:'잔액과 업그레이드를 초기화합니다. 이름은 유지됩니다.',
+      resetTitle:'진행 상황을 초기화할까요?', resetText:'잔액, 클릭, 업그레이드가 초기화됩니다. 이름은 유지됩니다.',
+      reset:'초기화', cancel:'취소',
+      lbHint:'모든 플레이어 순위표. 지금은 당신뿐입니다.',
+      upg:{ click1:['클릭 파워','클릭 +1'], click2:['태퍼','클릭 +2'],
+            auto1:['태퍼 농장','초당 +1'], click3:['슬리퍼','클릭 +4'] } },
+
+    tr:{ title:'TAPALKA · TIKLAYICI', balance:'Bakiye', perClick:'Tıklama başına', perSecond:'Saniyede',
+      tabUpgrades:'Yükseltmeler', tabPlayers:'Oyuncular', tabSettings:'Ayarlar',
+      nameTitle:'Adın', nameHint:'3–16 karakter: harf, rakam, _',
+      nameInvalid:'Geçersiz ad', nameTaken:'Bu ad zaten alınmış',
+      nameStart:'Kaydet', nameChange:'Adı değiştir',
+      setNameTitle:'Oyuncu adı', setLangTitle:'Dil ve ülke',
+      setLangDesc:'Bayrak = seçilen dil.',
+      setResetTitle:'İlerlemeyi sıfırla', setResetDesc:'Bakiye ve yükseltmeleri sıfırlar. Ad kalır.',
+      resetTitle:'İlerleme sıfırlansın mı?', resetText:'Bakiye, tıklama ve yükseltmeler sıfırlanacak. Ad kalır.',
+      reset:'Sıfırla', cancel:'İptal',
+      lbHint:'Tüm oyuncuların sıralaması. Şimdilik sadece sen.',
+      upg:{ click1:['Tıklama Gücü','Tıklama +1'], click2:['Dokunmatik','Tıklama +2'],
+            auto1:['Dokunma Çiftliği','Saniyede +1'], click3:['Terlik','Tıklama +4'] } },
+
+    it:{ title:'TAPALKA', balance:'Saldo', perClick:'Per clic', perSecond:'Al secondo',
+      tabUpgrades:'Potenziamenti', tabPlayers:'Giocatori', tabSettings:'Impostazioni',
+      nameTitle:'Il tuo nome', nameHint:'3–16 caratteri: lettere, cifre, _',
+      nameInvalid:'Nome non valido', nameTaken:'Nome già in uso',
+      nameStart:'Salva', nameChange:'Cambia nome',
+      setNameTitle:'Nome giocatore', setLangTitle:'Lingua e paese',
+      setLangDesc:'Bandiera = lingua scelta.',
+      setResetTitle:'Reimposta progressi', setResetDesc:'Azzera saldo e potenziamenti. Il nome resta.',
+      resetTitle:'Reimpostare i progressi?', resetText:'Saldo, clic e potenziamenti verranno azzerati. Il nome resta.',
+      reset:'Reimposta', cancel:'Annulla',
+      lbHint:'Classifica di tutti i giocatori. Per ora solo tu.',
+      upg:{ click1:['Potenza del clic','+1 per clic'], click2:['Toccatore','+2 per clic'],
+            auto1:['Fattoria dei tocchi','+1 al secondo'], click3:['Ciabatta','+4 per clic'] } },
+
+    id:{ title:'TAPALKA · PENGETUK', balance:'Saldo', perClick:'Per klik', perSecond:'Per detik',
+      tabUpgrades:'Peningkatan', tabPlayers:'Pemain', tabSettings:'Pengaturan',
+      nameTitle:'Nama kamu', nameHint:'3–16 karakter: huruf, angka, _',
+      nameInvalid:'Nama tidak valid', nameTaken:'Nama sudah dipakai',
+      nameStart:'Simpan', nameChange:'Ganti nama',
+      setNameTitle:'Nama pemain', setLangTitle:'Bahasa & negara',
+      setLangDesc:'Bendera = bahasa yang dipilih.',
+      setResetTitle:'Reset kemajuan', setResetDesc:'Reset saldo dan peningkatan. Nama tetap.',
+      resetTitle:'Reset kemajuan?', resetText:'Saldo, klik, dan peningkatan akan direset. Nama tetap.',
+      reset:'Reset', cancel:'Batal',
+      lbHint:'Papan peringkat semua pemain. Saat ini hanya kamu.',
+      upg:{ click1:['Kekuatan Klik','+1 per klik'], click2:['Pengetuk','+2 per klik'],
+            auto1:['Peternakan Pengetuk','+1 per detik'], click3:['Sandal','+4 per klik'] } },
+  };
+
+  const UPGRADES = [
+    { id:'click1', cost:100,  effect:1, type:'click', icon:'👆' },
+    { id:'click2', cost:500,  effect:2, type:'click', icon:'👉' },
+    { id:'auto1',  cost:1500, effect:1, type:'auto',  icon:'🏭' },
+    { id:'click3', cost:4000, effect:4, type:'click', icon:'🩴' },
+  ];
+
+  const SAVE_KEY = 'clicker_tg_v4';
+  let state;
+  try { state = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); }
+  catch (e) { state = null; }
+  if (!state) state = {
+    lang:null, nickname:null, score:0, totalClicks:0,
+    levels:{}, takenNames:{}, activeTab:'upgrades',
+  };
+  UPGRADES.forEach(u => { if (state.levels[u.id] == null) state.levels[u.id] = 0; });
+  if (!state.takenNames) state.takenNames = {};
+  state.activeTab = 'upgrades';
+
+  if (!state.lang || !I18N[state.lang]) {
+    let detected = null;
+    if (tgUser && tgUser.language_code) detected = tgUser.language_code.slice(0, 2).toLowerCase();
+    if (!detected || !I18N[detected]) {
+      detected = (navigator.language || 'en').slice(0, 2).toLowerCase();
+    }
+    state.lang = I18N[detected] ? detected : 'en';
+  }
+
+  function persist() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  const $ = id => document.getElementById(id);
+  function T() { return I18N[state.lang] || I18N.en; }
+  function fmt(n) {
+    n = Math.floor(n);
+    if (n < 1000) return n.toLocaleString(state.lang);
+    try {
+      return new Intl.NumberFormat(state.lang, { notation:'compact', maximumFractionDigits:2 }).format(n);
+    } catch (e) { return String(n); }
+  }
+  function hexToRgba(hex, a) {
+    hex = hex.replace('#','');
+    if (hex.length === 3) hex = hex.split('').map(c=>c+c).join('');
+    const r = parseInt(hex.slice(0,2),16);
+    const g = parseInt(hex.slice(2,4),16);
+    const b = parseInt(hex.slice(4,6),16);
+    return 'rgba('+r+','+g+','+b+','+a+')';
+  }
+  function buildFlagBackground(code) {
+    const L = LANGS.find(l => l.code === code) || LANGS[1];
+    const f = L.flag;
+    let inner;
+    if (f.radial) {
+      inner = 'radial-gradient(circle at 50% 50%, '+f.cs[0]+' 0 26%, '+f.cs[1]+' 27% 100%)';
+    } else {
+      const dir = f.dir === 'h' ? 'to right' : 'to bottom';
+      inner = f.cs.length === 2
+        ? 'linear-gradient('+dir+', '+f.cs[0]+' 0 50%, '+f.cs[1]+' 50% 100%)'
+        : 'linear-gradient('+dir+', '+f.cs[0]+' 0 33.33%, '+f.cs[1]+' 33.33% 66.66%, '+f.cs[2]+' 66.66% 100%)';
+    }
+    return 'radial-gradient(circle at 35% 28%, rgba(255,255,255,0.35), transparent 55%), ' + inner;
+  }
+  function updateCountryTheme() {
+    const L = LANGS.find(l => l.code === state.lang) || LANGS[1];
+    const btn = $('clickBtn');
+    if (!btn) return;
+    btn.style.background = buildFlagBackground(state.lang);
+    const glow = L.flag.cs[L.flag.cs.length > 1 ? 1 : 0];
+    btn.style.setProperty('--glow', hexToRgba(glow, 0.55));
+  }
+  function getPerClick() {
+    let v = 1;
+    UPGRADES.forEach(u => { if (u.type === 'click') v += u.effect * state.levels[u.id]; });
+    return v;
+  }
+  function getPerSecond() {
+    let v = 0;
+    UPGRADES.forEach(u => { if (u.type === 'auto') v += u.effect * state.levels[u.id]; });
+    return v;
+  }
+
+  const NAME_RE = /^[\p{L}\p{N}_]{3,16}$/u;
+  function nameKey(n) { return n.trim().toLowerCase(); }
+  function isNameTaken(raw) {
+    const k = nameKey(raw);
+    if (!state.takenNames[k]) return false;
+    if (state.nickname && nameKey(state.nickname) === k) return false;
+    return true;
+  }
+  function trySetName(raw) {
+    const name = raw.trim();
+    if (!NAME_RE.test(name)) return 'invalid';
+    if (isNameTaken(name)) return 'taken';
+    const newKey = nameKey(name);
+    const oldKey = state.nickname ? nameKey(state.nickname) : null;
+    if (oldKey && oldKey !== newKey && state.takenNames[oldKey]) {
+      delete state.takenNames[oldKey];
+    }
+    state.nickname = name;
+    state.takenNames[newKey] = {
+      original: name,
+      createdAt: (state.takenNames[newKey] && state.takenNames[newKey].createdAt) || Date.now()
+    };
+    persist();
+    updatePlayerDisplay();
+    return null;
+  }
+  function autoAssignName() {
+    if (state.nickname) return;
+    let base;
+    if (tgUser) {
+      base = tgUser.username || tgUser.first_name || ('Player' + (tgUser.id % 10000));
+    } else {
+      base = 'Player' + Math.floor(1000 + Math.random() * 9000);
+    }
+    base = String(base).replace(/[^\p{L}\p{N}_]/gu, '').slice(0, 16);
+    if (base.length < 3) base = 'Player' + Math.floor(100 + Math.random() * 900);
+    let name = base;
+    let i = 1;
+    while (isNameTaken(name)) {
+      name = base.slice(0, 13) + i;
+      i++;
+      if (i > 999) { name = 'Player' + Date.now() % 10000; break; }
+    }
+    state.nickname = name;
+    state.takenNames[nameKey(name)] = { original: name, createdAt: Date.now() };
+    persist();
+  }
+
+  const langSel = $('langSelect');
+  const langSelSettings = $('langSelectSettings');
+  LANGS.forEach(l => {
+    [langSel, langSelSettings].forEach(sel => {
+      if (!sel) return;
+      const opt = document.createElement('option');
+      opt.value = l.code;
+      opt.textContent = l.emoji + '  ' + l.name;
+      sel.appendChild(opt);
+    });
+  });
+
+  const shopEl = $('shop');
+  const cardRefs = {};
+  UPGRADES.forEach(u => {
+    const en = I18N.en.upg[u.id];
+    const card = document.createElement('div');
+    card.className = 'card locked';
+    card.innerHTML =
+      '<div class="card-icon">'+u.icon+'</div>' +
+      '<div class="card-body">' +
+        '<div class="card-name">'+en[0]+'</div>' +
+        '<div class="card-desc">'+en[1]+'</div>' +
+        '<div class="card-cost">💰 '+u.cost+'</div>' +
+      '</div>' +
+      '<div class="card-level">×0</div>';
+    card.addEventListener('click', () => buy(u));
+    shopEl.appendChild(card);
+    cardRefs[u.id] = {
+      card: card,
+      name: card.querySelector('.card-name'),
+      desc: card.querySelector('.card-desc'),
+      cost: card.querySelector('.card-cost'),
+      level: card.querySelector('.card-level'),
+    };
+  });
+
+  function switchTab(name) {
+    if (!name) name = 'upgrades';
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.tab === name);
+    });
+    document.querySelectorAll('.panel').forEach(p => {
+      p.hidden = p.dataset.panel !== name;
+    });
+    state.activeTab = name;
+    if (name === 'players') renderLeaderboard();
+  }
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  function applyLang() {
+    const t = T();
+    document.documentElement.lang = state.lang;
+    document.documentElement.dir = (state.lang === 'ar') ? 'rtl' : 'ltr';
+    document.title = t.title;
+
+    $('uiTitle').textContent = t.title;
+    $('lblBalance').textContent = t.balance;
+    $('lblPerClick').textContent = t.perClick;
+    $('lblPerSec').textContent = t.perSecond;
+    $('tabUpgrades').textContent = t.tabUpgrades;
+    $('tabPlayers').textContent = t.tabPlayers;
+    $('tabSettings').textContent = t.tabSettings;
+
+    $('setNameTitle').textContent = t.setNameTitle;
+    $('setLangTitle').textContent = t.setLangTitle;
+    $('setLangDesc').textContent = t.setLangDesc;
+    $('setResetTitle').textContent = t.setResetTitle;
+    $('setResetDesc').textContent = t.setResetDesc;
+    $('resetBtn').textContent = t.reset;
+    $('changeNameBtn').textContent = t.nameChange;
+
+    $('modalTitle').textContent = t.nameTitle;
+    $('modalHint').textContent = t.nameHint;
+    $('modalBtn').textContent = t.nameStart;
+    if (!$('nameModal').hidden) {
+      const code = $('modalErr').dataset.code;
+      if (code) {
+        $('modalErr').textContent = code === 'invalid' ? t.nameInvalid : t.nameTaken;
+      }
+    }
+
+    $('resetModalTitle').textContent = t.resetTitle;
+    $('resetModalHint').textContent = t.resetText;
+    $('resetConfirmBtn').textContent = t.reset;
+    $('resetCancelBtn').textContent = CANCEL[state.lang] || 'Cancel';
+
+    $('lbHint').textContent = t.lbHint;
+
+    UPGRADES.forEach(u => {
+      const tr = t.upg[u.id] || I18N.en.upg[u.id];
+      cardRefs[u.id].name.textContent = tr[0];
+      cardRefs[u.id].desc.textContent = tr[1];
+      cardRefs[u.id].cost.textContent = '💰 ' + fmt(u.cost);
+    });
+
+    langSel.value = state.lang;
+    langSelSettings.value = state.lang;
+
+    updateCountryTheme();
+    updatePlayerDisplay();
+    render();
+  }
+
+  function buy(u) {
+    if (state.score < u.cost) { haptic('error'); return; }
+    state.score -= u.cost;
+    state.levels[u.id]++;
+    persist();
+    haptic('success');
+    render();
+  }
+  function doClick(ev) {
+    const gain = getPerClick();
+    state.score += gain;
+    state.totalClicks++;
+    persist();
+    render();
+    haptic('light');
+    spawnFloat('+' + fmt(gain), ev);
+  }
+  function spawnFloat(text, ev) {
+    const area = $('clickArea');
+    if (!area) return;
+    const rect = area.getBoundingClientRect();
+    const el = document.createElement('div');
+    el.className = 'floating';
+    el.textContent = text;
+    let x = rect.width / 2, y = rect.height / 2;
+    if (ev) {
+      const cx = ev.clientX != null ? ev.clientX : (ev.touches && ev.touches[0] ? ev.touches[0].clientX : null);
+      const cy = ev.clientY != null ? ev.clientY : (ev.touches && ev.touches[0] ? ev.touches[0].clientY : null);
+      if (cx != null) x = cx - rect.left;
+      if (cy != null) y = cy - rect.top;
+    }
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    area.appendChild(el);
+    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 950);
+  }
+  function render() {
+    $('valBalance').textContent = fmt(state.score);
+    $('valPerClick').textContent = fmt(getPerClick());
+    $('valPerSec').textContent = fmt(getPerSecond());
+    UPGRADES.forEach(u => {
+      const r = cardRefs[u.id];
+      if (!r) return;
+      r.level.textContent = '×' + state.levels[u.id];
+      const can = state.score >= u.cost;
+      r.card.classList.toggle('affordable', can);
+      r.card.classList.toggle('locked', !can);
+    });
+    if (state.activeTab === 'players') renderLeaderboard();
+  }
+  function updatePlayerDisplay() {
+    const badge = $('playerBadge');
+    if (state.nickname) {
+      $('playerName').textContent = state.nickname;
+      badge.hidden = false;
+      const cur = $('settingsCurrentName');
+      cur.innerHTML = '<span class="flag">' + langEmoji(state.lang) + '</span>' + escapeHtml(state.nickname);
+    } else {
+      badge.hidden = true;
+      $('settingsCurrentName').textContent = '—';
+    }
+  }
+
+  function renderLeaderboard() {
+    const el = $('leaderboard');
+    el.innerHTML = '';
+    if (!state.nickname) {
+      el.innerHTML = '<div class="lb-empty">—</div>';
+      return;
+    }
+    const row = document.createElement('div');
+    row.className = 'lb-row me top1';
+    row.innerHTML =
+      '<div class="lb-rank">🥇</div>' +
+      '<div class="lb-flag">' + langEmoji(state.lang) + '</div>' +
+      '<div class="lb-name">' + escapeHtml(state.nickname) + ' ⭐</div>' +
+      '<div class="lb-score">' + fmt(state.score) + '</div>';
+    el.appendChild(row);
+  }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({
+      '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+    }[c]));
+  }
+
+  function openNameModal() {
+    const input = $('nameInput');
+    input.value = state.nickname || '';
+    $('modalErr').textContent = '';
+    $('modalErr').dataset.code = '';
+    $('nameModal').hidden = false;
+    setTimeout(() => { try { input.focus(); input.select(); } catch (e) {} }, 50);
+  }
+  function closeNameModal() { $('nameModal').hidden = true; }
+  function submitName() {
+    const err = trySetName($('nameInput').value);
+    if (err) {
+      const t = T();
+      $('modalErr').textContent = err === 'invalid' ? t.nameInvalid : t.nameTaken;
+      $('modalErr').dataset.code = err;
+      haptic('error');
+      return;
+    }
+    $('modalErr').textContent = '';
+    $('modalErr').dataset.code = '';
+    haptic('success');
+    closeNameModal();
+    render();
+  }
+  $('modalBtn').addEventListener('click', submitName);
+  $('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') submitName(); });
+  $('nameInput').addEventListener('input', () => {
+    $('modalErr').textContent = '';
+    $('modalErr').dataset.code = '';
+  });
+  $('changeNameBtn').addEventListener('click', openNameModal);
+  $('playerBadge').addEventListener('click', openNameModal);
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      if (!$('nameModal').hidden) closeNameModal();
+      if (!$('resetModal').hidden) closeResetModal();
+    }
+  });
+
+  function openResetModal() {
+    const t = T();
+    $('resetModalTitle').textContent = t.resetTitle;
+    $('resetModalHint').textContent = t.resetText;
+    $('resetConfirmBtn').textContent = t.reset;
+    $('resetCancelBtn').textContent = CANCEL[state.lang] || 'Cancel';
+    $('resetModalScore').textContent = fmt(state.score) + ' → 0';
+    $('resetModal').hidden = false;
+    haptic('light');
+  }
+  function closeResetModal() { $('resetModal').hidden = true; }
+  function doReset() {
+    state.score = 0;
+    state.totalClicks = 0;
+    UPGRADES.forEach(u => state.levels[u.id] = 0);
+    persist();
+    render();
+    haptic('success');
+    closeResetModal();
+  }
+  $('resetBtn').addEventListener('click', openResetModal);
+  $('resetConfirmBtn').addEventListener('click', doReset);
+  $('resetCancelBtn').addEventListener('click', () => {
+    haptic('error');
+    closeResetModal();
+  });
+  $('resetModal').addEventListener('click', e => {
+    if (e.target.id === 'resetModal') closeResetModal();
+  });
+  $('nameModal').addEventListener('click', e => {
+    if (e.target.id === 'nameModal') closeNameModal();
+  });
+
+  function setLang(code) {
+    if (!I18N[code]) return;
+    state.lang = code;
+    persist();
+    applyLang();
+  }
+  langSel.addEventListener('change', () => setLang(langSel.value));
+  langSelSettings.addEventListener('change', () => setLang(langSelSettings.value));
+
+  let lastTick = performance.now();
+  let lastSave = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - lastTick) / 1000, 1);
+    lastTick = now;
+    const inc = getPerSecond();
+    if (inc > 0) {
+      state.score += inc * dt;
+      render();
+      if (now - lastSave > 2000) { persist(); lastSave = now; }
+    }
+    requestAnimationFrame(loop);
+  }
+
+  $('clickBtn').addEventListener('click', doClick);
+  window.addEventListener('beforeunload', persist);
+
+  try {
+    autoAssignName();
+    applyLang();
+    switchTab('upgrades');
+    requestAnimationFrame(loop);
+    console.log('[Tapalka] OK. lang=' + state.lang + ', name=' + state.nickname);
+  } catch (err) {
+    console.error('[Tapalka] startup error:', err);
+    document.body.innerHTML +=
+      '<div style="position:fixed;bottom:10px;left:10px;right:10px;background:#7f1d1d;' +
+      'color:#fff;padding:12px;border-radius:10px;font-size:13px;z-index:999;">' +
+      'Ошибка: ' + String(err && err.message || err) + '</div>';
+  }
+})();
+</script>
+</body>
+</html>
