@@ -203,8 +203,9 @@
 (function () {
   'use strict';
 
+  // ТВОИ КЛЮЧИ (УЖЕ ВСТАВЛЕНЫ)
   const SUPABASE_URL = 'https://xscdduzlixwfgcoygkyj.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_RXkLCD-vNJz_RK9_WNIdFw_RpzV1H6I';
+  const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhzY2RkdXpsaXh3Zmdjb3lna3lqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxNDU5OTgsImV4cCI6MjExMTcyMTk5OH0.dCK5F7-ehluPcz8x7gtZOxvVUr8ic-usGmV_NSFT-d4';
 
   let supabase = null;
   if (window.supabase) {
@@ -596,68 +597,72 @@
     clearTimeout(syncTimeout);
     syncTimeout = setTimeout(async () => {
       try {
-        const { error } = await supabase.from('players').upsert({
+        await supabase.from('players').upsert({
           tg_id: tgId,
           name: state.nickname,
           score: Math.floor(state.score),
           lang: state.lang,
           updated_at: new Date().toISOString()
         }, { onConflict: 'tg_id' });
-        
-        if (error) console.error("Ошибка при отправке счета:", error);
       } catch (e) { console.warn(e); }
     }, 2000);
   }
 
   async function renderLeaderboard() {
     const el = $('leaderboard');
-    el.innerHTML = '<div class="lb-empty">Загрузка...</div>';
+    el.innerHTML = '<div class="lb-empty">Подключение к серверу...</div>';
 
     if (!supabase) {
-      el.innerHTML = '<div class="lb-empty">Нет подключения к базе данных.</div>';
+      el.innerHTML = '<div class="lb-empty" style="color:var(--danger)">Ошибка: Библиотека не загрузилась.</div>';
       return;
     }
 
     await syncScoreToDB();
 
-    const { data, error } = await supabase
-      .from('players')
-      .select('*')
-      .order('score', { ascending: false })
-      .limit(50);
+    try {
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error("Превышено время ожидания (5 сек). Возможно, нет доступа к Supabase из вашей страны (нужен VPN) или не выполнены SQL-команды.")), 5000)
+      );
 
-    // ЕСЛИ ОШИБКА — ПОКАЗЫВАЕМ ТЕКСТ НА ЭКРАНЕ
-    if (error) {
-      el.innerHTML = `<div class="lb-empty" style="color:var(--danger); font-size:12px; word-break:break-all;">
-        Ошибка: ${error.message}<br><br>
-        Код: ${error.code}<br>
-        Подробности: ${error.details || 'нет'}
+      const fetchPromise = supabase
+        .from('players')
+        .select('*')
+        .order('score', { ascending: false })
+        .limit(50);
+
+      const { data, error } = await Promise.race([fetchPromise, timeoutPromise]);
+
+      if (error) throw error;
+
+      if (!data || data.length === 0) {
+        el.innerHTML = '<div class="lb-empty">В базе пока нет игроков.</div>';
+        return;
+      }
+
+      el.innerHTML = '';
+      const medals = ['🥇','🥈','🥉'];
+
+      data.forEach((p, i) => {
+        const isMe = (p.tg_id === tgId);
+        const row = document.createElement('div');
+        row.className = 'lb-row' + (isMe ? ' me' : '') + (i < 3 ? ' top' + (i+1) : '');
+        const rank = i < 3 ? medals[i] : String(i + 1);
+        
+        row.innerHTML =
+          '<div class="lb-rank">' + rank + '</div>' +
+          '<div class="lb-flag">' + langEmoji(p.lang) + '</div>' +
+          '<div class="lb-name">' + escapeHtml(p.name) + (isMe ? ' ⭐' : '') + '</div>' +
+          '<div class="lb-score">' + fmt(p.score) + '</div>';
+        
+        el.appendChild(row);
+      });
+
+    } catch (err) {
+      el.innerHTML = `<div class="lb-empty" style="color:var(--danger); font-size:13px; word-break:break-word;">
+        <b>Ошибка базы:</b><br>${err.message || JSON.stringify(err)}<br><br>
+        <span style="font-size:11px; opacity:0.8">Если это таймаут, попробуйте включить VPN, так как Supabase может блокироваться провайдером.</span>
       </div>`;
-      return;
     }
-
-    if (!data || data.length === 0) {
-      el.innerHTML = '<div class="lb-empty">В базе пока нет игроков.</div>';
-      return;
-    }
-
-    el.innerHTML = '';
-    const medals = ['🥇','🥈','🥉'];
-
-    data.forEach((p, i) => {
-      const isMe = (p.tg_id === tgId);
-      const row = document.createElement('div');
-      row.className = 'lb-row' + (isMe ? ' me' : '') + (i < 3 ? ' top' + (i+1) : '');
-      const rank = i < 3 ? medals[i] : String(i + 1);
-      
-      row.innerHTML =
-        '<div class="lb-rank">' + rank + '</div>' +
-        '<div class="lb-flag">' + langEmoji(p.lang) + '</div>' +
-        '<div class="lb-name">' + escapeHtml(p.name) + (isMe ? ' ⭐' : '') + '</div>' +
-        '<div class="lb-score">' + fmt(p.score) + '</div>';
-      
-      el.appendChild(row);
-    });
   }
 
   function escapeHtml(s) {
