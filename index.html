@@ -404,7 +404,7 @@
     state.nickname = name;
     persist();
     updatePlayerDisplay();
-    syncScoreToDB();
+    syncScoreToDB(true);
     return null;
   }
 
@@ -591,33 +591,52 @@
     }
   }
 
+  // ==========================================
+  // ОБЛАЧНЫЙ РЕЙТИНГ (СИНХРОНИЗАЦИЯ)
+  // ==========================================
   let syncTimeout = null;
-  function syncScoreToDB() {
-    if (!supabase || !state.nickname) return;
+  function syncScoreToDB(force) {
+    if (!supabase || !state.nickname) return Promise.resolve();
     clearTimeout(syncTimeout);
+    
+    const payload = {
+      tg_id: tgId,
+      name: state.nickname,
+      score: Math.floor(state.score),
+      lang: state.lang,
+      updated_at: new Date().toISOString()
+    };
+
+    if (force) {
+      return supabase.from('players').upsert(payload, { onConflict: 'tg_id' })
+        .then(r => { if (r.error) console.warn(r.error); })
+        .catch(e => console.warn(e));
+    }
+
     syncTimeout = setTimeout(async () => {
       try {
-        await supabase.from('players').upsert({
-          tg_id: tgId,
-          name: state.nickname,
-          score: Math.floor(state.score),
-          lang: state.lang,
-          updated_at: new Date().toISOString()
-        }, { onConflict: 'tg_id' });
+        await supabase.from('players').upsert(payload, { onConflict: 'tg_id' });
       } catch (e) { console.warn(e); }
-    }, 2000);
+    }, 1500);
+    
+    return Promise.resolve();
   }
 
   async function renderLeaderboard() {
     const el = $('leaderboard');
-    el.innerHTML = '<div class="lb-empty">Подключение к серверу...</div>';
+    
+    // Не очищаем экран, если там уже что-то есть (чтобы не было мерцания при обновлении)
+    if (!el.querySelector('.lb-row')) {
+      el.innerHTML = '<div class="lb-empty">Подключение к серверу...</div>';
+    }
 
     if (!supabase) {
       el.innerHTML = '<div class="lb-empty" style="color:var(--danger)">Ошибка: Библиотека не загрузилась.</div>';
       return;
     }
 
-    await syncScoreToDB();
+    // Принудительно отправляем свой актуальный счет
+    await syncScoreToDB(true);
 
     try {
       const timeoutPromise = new Promise((_, reject) => 
@@ -639,7 +658,8 @@
         return;
       }
 
-      el.innerHTML = '';
+      // Создаем фрагмент, чтобы обновить таблицу без мерцания
+      const fragment = document.createDocumentFragment();
       const medals = ['🥇','🥈','🥉'];
 
       data.forEach((p, i) => {
@@ -654,14 +674,20 @@
           '<div class="lb-name">' + escapeHtml(p.name) + (isMe ? ' ⭐' : '') + '</div>' +
           '<div class="lb-score">' + fmt(p.score) + '</div>';
         
-        el.appendChild(row);
+        fragment.appendChild(row);
       });
 
+      el.innerHTML = ''; // Очищаем старые данные и вставляем новые
+      el.appendChild(fragment);
+
     } catch (err) {
-      el.innerHTML = `<div class="lb-empty" style="color:var(--danger); font-size:13px; word-break:break-word;">
-        <b>Ошибка базы:</b><br>${err.message || JSON.stringify(err)}<br><br>
-        <span style="font-size:11px; opacity:0.8">Если это таймаут, попробуйте включить VPN, так как Supabase может блокироваться провайдером.</span>
-      </div>`;
+      // Показываем ошибку только если нет загруженных строк
+      if (!el.querySelector('.lb-row')) {
+        el.innerHTML = `<div class="lb-empty" style="color:var(--danger); font-size:13px; word-break:break-word;">
+          <b>Ошибка базы:</b><br>${err.message || JSON.stringify(err)}<br><br>
+          <span style="font-size:11px; opacity:0.8">Если это таймаут, попробуйте включить VPN, так как Supabase может блокироваться провайдером.</span>
+        </div>`;
+      }
     }
   }
 
@@ -738,7 +764,7 @@
     UPGRADES.forEach(u => state.levels[u.id] = 0);
     persist();
     render();
-    syncScoreToDB();
+    syncScoreToDB(true);
     haptic('success');
     closeResetModal();
   }
@@ -760,7 +786,7 @@
     state.lang = code;
     persist();
     applyLang();
-    syncScoreToDB();
+    syncScoreToDB(true);
   }
   langSel.addEventListener('change', () => setLang(langSel.value));
   langSelSettings.addEventListener('change', () => setLang(langSelSettings.value));
@@ -797,6 +823,12 @@
     switchTab('upgrades');
     requestAnimationFrame(loop);
     syncScoreToDB();
+
+    // Автообновление рейтинга раз в 3 секунды, если открыта вкладка "Игроки"
+    setInterval(() => {
+      if (state.activeTab === 'players') renderLeaderboard();
+    }, 3000);
+
   } catch (err) {
     console.error('[Tapalka] startup error:', err);
   }
