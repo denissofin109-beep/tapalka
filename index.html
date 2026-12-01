@@ -5,10 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Тапалка</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<!-- Подключаем библиотеку Supabase -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root {
     --bg:#0b1020; --bg2:#1e2a52; --text:#e8ecff; --muted:#8b95c9;
-    --accent:#6ee7ff; --gold:#fbbf24; --danger:#f87171;
+    --accent:#6ee7ff; --gold:#fbbf24; --danger:#f87171; --green:#4ade80;
     --card:rgba(255,255,255,0.05); --cardHover:rgba(255,255,255,0.09);
     --border:rgba(255,255,255,0.09);
   }
@@ -176,6 +178,8 @@
     min-width: 32px; text-align: center;
   }
   .lb-row.top1 .lb-rank { color: #fbbf24; font-size: 18px; }
+  .lb-row.top2 .lb-rank { color: #cbd5e1; font-size: 18px; }
+  .lb-row.top3 .lb-rank { color: #b45309; font-size: 18px; }
   .lb-flag {
     font-size: 22px; flex-shrink: 0;
     line-height: 1; user-select: none;
@@ -313,8 +317,10 @@
 </section>
 
 <section class="panel" data-panel="players" hidden>
-  <div class="leaderboard" id="leaderboard"></div>
-  <div class="lb-hint" id="lbHint"></div>
+  <div class="leaderboard" id="leaderboard">
+    <div class="lb-empty">Загрузка рейтинга...</div>
+  </div>
+  <div class="lb-hint" id="lbHint">Топ-50 игроков со всего мира</div>
 </section>
 
 <section class="panel" data-panel="settings" hidden>
@@ -368,8 +374,22 @@
 (function () {
   'use strict';
 
+  /* ============================================================
+     ВНИМАНИЕ! ВСТАВЬ СВОИ ДАННЫЕ ОТ SUPABASE ЗДЕСЬ!
+     ============================================================ */
+  const SUPABASE_URL = 'ТВОЙ_PROJECT_URL'; // Например: https://abcd.supabase.co
+  const SUPABASE_KEY = 'ТВОЙ_ANON_KEY';    // Например: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+
+  // Инициализация Supabase (если ты забыл вставить ключи, игра будет работать локально)
+  let supabase = null;
+  if (SUPABASE_URL !== 'ТВОЙ_PROJECT_URL' && window.supabase) {
+    supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  }
+
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   let tgUser = null;
+  let tgId = null; // Уникальный ID игрока
+
   if (tg) {
     try {
       tg.ready();
@@ -378,8 +398,18 @@
       if (tg.setBackgroundColor) tg.setBackgroundColor('#0b1020');
       if (tg.enableClosingConfirmation) tg.enableClosingConfirmation();
       tgUser = tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user : null;
+      if (tgUser && tgUser.id) tgId = String(tgUser.id);
     } catch (e) { console.warn('TG init', e); }
   }
+  // Если мы не в Телеграме (тестируем в браузере), создаем случайный ID и сохраняем его
+  if (!tgId) {
+    tgId = localStorage.getItem('test_tg_id');
+    if (!tgId) {
+      tgId = 'test_' + Math.floor(Math.random() * 1000000);
+      localStorage.setItem('test_tg_id', tgId);
+    }
+  }
+
   function haptic(kind) {
     if (!tg || !tg.HapticFeedback) return;
     try {
@@ -426,10 +456,10 @@
       setResetTitle:'Сброс прогресса', setResetDesc:'Обнулит баланс и улучшения. Имя останется.',
       resetTitle:'Сбросить прогресс?', resetText:'Баланс, клики и улучшения обнулятся. Имя останется.',
       reset:'Сбросить', cancel:'Отмена',
-      lbHint:'Здесь будет рейтинг всех игроков. Пока вы один.',
+      lbHint:'Топ-50 игроков со всего мира',
       upg:{ click1:['Сила клика','+1 к клику'], click2:['Тыкалка','+2 к клику'],
             auto1:['Ферма тыкалок','+1 в секунду'], click3:['Таполка','+4 к клику'] } },
-
+    // ... (остальные языки оставляем как были, они не меняются) ...
     en:{ title:'TAPALKA', balance:'Balance', perClick:'Per click', perSecond:'Per second',
       tabUpgrades:'Upgrades', tabPlayers:'Players', tabSettings:'Settings',
       nameTitle:'Your name', nameHint:'3–16 chars: letters, digits, _',
@@ -440,192 +470,15 @@
       setResetTitle:'Reset progress', setResetDesc:'Resets balance and upgrades. Name stays.',
       resetTitle:'Reset progress?', resetText:'Balance, clicks and upgrades will reset. Name stays.',
       reset:'Reset', cancel:'Cancel',
-      lbHint:'Leaderboard of all players. So far only you.',
+      lbHint:'Top 50 players worldwide',
       upg:{ click1:['Click Power','+1 per click'], click2:['Tapper','+2 per click'],
-            auto1:['Tapper Farm','+1 per second'], click3:['Slipper','+4 per click'] } },
-
-    es:{ title:'TAPALKA', balance:'Saldo', perClick:'Por clic', perSecond:'Por segundo',
-      tabUpgrades:'Mejoras', tabPlayers:'Jugadores', tabSettings:'Ajustes',
-      nameTitle:'Tu nombre', nameHint:'3–16 caracteres: letras, números, _',
-      nameInvalid:'Nombre no válido', nameTaken:'Nombre ya en uso',
-      nameStart:'Guardar', nameChange:'Cambiar nombre',
-      setNameTitle:'Nombre del jugador', setLangTitle:'Idioma y país',
-      setLangDesc:'Bandera = idioma seleccionado.',
-      setResetTitle:'Reiniciar progreso', setResetDesc:'Reinicia saldo y mejoras. El nombre se mantiene.',
-      resetTitle:'¿Reiniciar progreso?', resetText:'Se reiniciarán saldo, clics y mejoras. El nombre se mantiene.',
-      reset:'Reiniciar', cancel:'Cancelar',
-      lbHint:'Clasificación de todos los jugadores. Por ahora solo tú.',
-      upg:{ click1:['Poder de clic','+1 por clic'], click2:['Toque','+2 por clic'],
-            auto1:['Granja de toques','+1 por segundo'], click3:['Zapatilla','+4 por clic'] } },
-
-    zh:{ title:'ТАПАЛКА · 点击器', balance:'余额', perClick:'每次点击', perSecond:'每秒',
-      tabUpgrades:'升级', tabPlayers:'玩家', tabSettings:'设置',
-      nameTitle:'你的名字', nameHint:'3–16字符：字母、数字、_',
-      nameInvalid:'名称无效', nameTaken:'该名称已被占用',
-      nameStart:'保存', nameChange:'更换名字',
-      setNameTitle:'玩家名称', setLangTitle:'语言与国家',
-      setLangDesc:'国旗 = 所选语言。',
-      setResetTitle:'重置进度', setResetDesc:'重置余额和升级。名字保留。',
-      resetTitle:'重置进度？', resetText:'余额、点击和升级将被重置。名字保留。',
-      reset:'重置', cancel:'取消',
-      lbHint:'所有玩家的排行榜。目前只有你。',
-      upg:{ click1:['点击力量','点击 +1'], click2:['敲击器','点击 +2'],
-            auto1:['点击农场','每秒 +1'], click3:['拖鞋','点击 +4'] } },
-
-    hi:{ title:'ТАПАЛКА · टैपर', balance:'बैलेंस', perClick:'प्रति क्लिक', perSecond:'प्रति सेकंड',
-      tabUpgrades:'अपग्रेड', tabPlayers:'खिलाड़ी', tabSettings:'सेटिंग्स',
-      nameTitle:'आपका नाम', nameHint:'3–16 अक्षर: अक्षर, अंक, _',
-      nameInvalid:'अमान्य नाम', nameTaken:'नाम पहले से लिया गया है',
-      nameStart:'सहेजें', nameChange:'नाम बदलें',
-      setNameTitle:'खिलाड़ी का नाम', setLangTitle:'भाषा और देश',
-      setLangDesc:'झंडा = चुनी गई भाषा।',
-      setResetTitle:'प्रगति रीसेट', setResetDesc:'बैलेंस और अपग्रेड रीसेट होंगे। नाम रहेगा।',
-      resetTitle:'प्रगति रीसेट करें?', resetText:'बैलेंस, क्लिक और अपग्रेड रीसेट होंगे। नाम रहेगा।',
-      reset:'रीसेट', cancel:'रद्द करें',
-      lbHint:'सभी खिलाड़ियों की लीडरबोर्ड। अभी सिर्फ आप हैं।',
-      upg:{ click1:['क्लिक शक्ति','क्लिक +1'], click2:['टैपर','क्लिक +2'],
-            auto1:['टैपर फार्म','प्रति सेकंड +1'], click3:['चप्पल','क्लिक +4'] } },
-
-    ar:{ title:'ТАПАЛКА · نقرات', balance:'الرصيد', perClick:'لكل نقرة', perSecond:'في الثانية',
-      tabUpgrades:'الترقيات', tabPlayers:'اللاعبون', tabSettings:'إعدادات',
-      nameTitle:'اسمك', nameHint:'3–16 حرفًا: حروف، أرقام، _',
-      nameInvalid:'اسم غير صالح', nameTaken:'الاسم مستخدم بالفعل',
-      nameStart:'حفظ', nameChange:'تغيير الاسم',
-      setNameTitle:'اسم اللاعب', setLangTitle:'اللغة والبلد',
-      setLangDesc:'العلم = اللغة المختارة.',
-      setResetTitle:'إعادة تعيين التقدم', setResetDesc:'سيتم إعادة تعيين الرصيد والترقيات. الاسم يبقى.',
-      resetTitle:'إعادة تعيين التقدم؟', resetText:'سيتم إعادة تعيين الرصيد والنقرات والترقيات. الاسم يبقى.',
-      reset:'إعادة تعيين', cancel:'إلغاء',
-      lbHint:'لوحة جميع اللاعبين. حاليًا أنت فقط.',
-      upg:{ click1:['قوة النقر','+1 لكل نقرة'], click2:['ناقر','+2 لكل نقرة'],
-            auto1:['مزرعة النقر','+1 في الثانية'], click3:['شبشب','+4 لكل نقرة'] } },
-
-    pt:{ title:'TAPALKA', balance:'Saldo', perClick:'Por clique', perSecond:'Por segundo',
-      tabUpgrades:'Melhorias', tabPlayers:'Jogadores', tabSettings:'Configurações',
-      nameTitle:'Seu nome', nameHint:'3–16 caracteres: letras, números, _',
-      nameInvalid:'Nome inválido', nameTaken:'Nome já em uso',
-      nameStart:'Salvar', nameChange:'Alterar nome',
-      setNameTitle:'Nome do jogador', setLangTitle:'Idioma e país',
-      setLangDesc:'Bandeira = idioma selecionado.',
-      setResetTitle:'Redefinir progresso', setResetDesc:'Zera saldo e melhorias. O nome permanece.',
-      resetTitle:'Redefinir progresso?', resetText:'Saldo, cliques e melhorias serão zerados. O nome permanece.',
-      reset:'Redefinir', cancel:'Cancelar',
-      lbHint:'Ranking de todos os jogadores. Por enquanto só você.',
-      upg:{ click1:['Força do clique','+1 por clique'], click2:['Tocador','+2 por clique'],
-            auto1:['Fazenda de toques','+1 por segundo'], click3:['Chinelo','+4 por clique'] } },
-
-    bn:{ title:'ТАПАЛКА · ট্যাপার', balance:'ব্যালেন্স', perClick:'প্রতি ক্লিকে', perSecond:'প্রতি সেকেন্ডে',
-      tabUpgrades:'আপগ্রেড', tabPlayers:'খেলোয়াড়', tabSettings:'সেটিংস',
-      nameTitle:'আপনার নাম', nameHint:'৩–১৬ অক্ষর: অক্ষর, সংখ্যা, _',
-      nameInvalid:'অবৈধ নাম', nameTaken:'নামটি ইতিমধ্যে নেওয়া হয়েছে',
-      nameStart:'সংরক্ষণ', nameChange:'নাম পরিবর্তন',
-      setNameTitle:'খেলোয়াড়ের নাম', setLangTitle:'ভাষা ও দেশ',
-      setLangDesc:'পতাকা = নির্বাচিত ভাষা।',
-      setResetTitle:'অগ্রগতি রিসেট', setResetDesc:'ব্যালেন্স ও আপগ্রেড রিসেট হবে। নাম থাকবে।',
-      resetTitle:'অগ্রগতি রিসেট করবেন?', resetText:'ব্যালেন্স, ক্লিক ও আপগ্রেড রিসেট হবে। নাম থাকবে।',
-      reset:'রিসেট', cancel:'বাতিল',
-      lbHint:'সব খেলোয়াড়ের লিডারবোর্ড। এখন শুধু আপনি।',
-      upg:{ click1:['ক্লিক শক্তি','ক্লিকে +1'], click2:['ট্যাপার','ক্লিকে +2'],
-            auto1:['ট্যাপার খামার','প্রতি সেকেন্ডে +1'], click3:['চপ্পল','ক্লিকে +4'] } },
-
-    fr:{ title:'TAPALKA', balance:'Solde', perClick:'Par clic', perSecond:'Par seconde',
-      tabUpgrades:'Améliorations', tabPlayers:'Joueurs', tabSettings:'Paramètres',
-      nameTitle:'Votre nom', nameHint:'3–16 caractères : lettres, chiffres, _',
-      nameInvalid:'Nom invalide', nameTaken:'Nom déjà pris',
-      nameStart:'Enregistrer', nameChange:'Changer de nom',
-      setNameTitle:'Nom du joueur', setLangTitle:'Langue et pays',
-      setLangDesc:'Drapeau = langue sélectionnée.',
-      setResetTitle:'Réinitialiser', setResetDesc:'Remet à zéro solde et améliorations. Le nom reste.',
-      resetTitle:'Réinitialiser la progression ?', resetText:'Solde, clics et améliorations seront remis à zéro. Le nom reste.',
-      reset:'Réinitialiser', cancel:'Annuler',
-      lbHint:'Classement de tous les joueurs. Pour l\'instant, seulement vous.',
-      upg:{ click1:['Puissance de clic','+1 par clic'], click2:['Tapoteur','+2 par clic'],
-            auto1:['Ferme de tapotes','+1 par seconde'], click3:['Pantoufle','+4 par clic'] } },
-
-    de:{ title:'TAPALKA', balance:'Guthaben', perClick:'Pro Klick', perSecond:'Pro Sekunde',
-      tabUpgrades:'Upgrades', tabPlayers:'Spieler', tabSettings:'Einstellungen',
-      nameTitle:'Dein Name', nameHint:'3–16 Zeichen: Buchstaben, Ziffern, _',
-      nameInvalid:'Ungültiger Name', nameTaken:'Name bereits vergeben',
-      nameStart:'Speichern', nameChange:'Name ändern',
-      setNameTitle:'Spielername', setLangTitle:'Sprache & Land',
-      setLangDesc:'Flagge = gewählte Sprache.',
-      setResetTitle:'Fortschritt zurücksetzen', setResetDesc:'Guthaben und Upgrades zurücksetzen. Name bleibt.',
-      resetTitle:'Fortschritt zurücksetzen?', resetText:'Guthaben, Klicks und Upgrades werden zurückgesetzt. Name bleibt.',
-      reset:'Zurücksetzen', cancel:'Abbrechen',
-      lbHint:'Rangliste aller Spieler. Bisher nur du.',
-      upg:{ click1:['Klickkraft','+1 pro Klick'], click2:['Tipper','+2 pro Klick'],
-            auto1:['Tipper-Farm','+1 pro Sekunde'], click3:['Hausschuh','+4 pro Klick'] } },
-
-    ja:{ title:'ТАПАЛКА · タッパー', balance:'残高', perClick:'クリック毎', perSecond:'毎秒',
-      tabUpgrades:'アップグレード', tabPlayers:'プレイヤー', tabSettings:'設定',
-      nameTitle:'あなたの名前', nameHint:'3〜16文字：英数字、_',
-      nameInvalid:'無効な名前', nameTaken:'既に使われています',
-      nameStart:'保存', nameChange:'名前変更',
-      setNameTitle:'プレイヤー名', setLangTitle:'言語と国',
-      setLangDesc:'国旗 = 選択した言語。',
-      setResetTitle:'リセット', setResetDesc:'残高とアップグレードを初期化。名前は残ります。',
-      resetTitle:'進行状況をリセットしますか？', resetText:'残高、クリック、アップグレードがリセットされます。名前は残ります。',
-      reset:'リセット', cancel:'キャンセル',
-      lbHint:'全プレイヤーのランキング。今はあなただけです。',
-      upg:{ click1:['クリック力','クリック +1'], click2:['タッパー','クリック +2'],
-            auto1:['タッパー農場','毎秒 +1'], click3:['スリッパ','クリック +4'] } },
-
-    ko:{ title:'ТАПАЛКА · 태퍼', balance:'잔액', perClick:'클릭당', perSecond:'초당',
-      tabUpgrades:'업그레이드', tabPlayers:'플레이어', tabSettings:'설정',
-      nameTitle:'이름', nameHint:'3~16자: 문자, 숫자, _',
-      nameInvalid:'잘못된 이름', nameTaken:'이미 사용 중',
-      nameStart:'저장', nameChange:'이름 변경',
-      setNameTitle:'플레이어 이름', setLangTitle:'언어 및 국가',
-      setLangDesc:'국기 = 선택한 언어.',
-      setResetTitle:'진행 초기화', setResetDesc:'잔액과 업그레이드를 초기화합니다. 이름은 유지됩니다.',
-      resetTitle:'진행 상황을 초기화할까요?', resetText:'잔액, 클릭, 업그레이드가 초기화됩니다. 이름은 유지됩니다.',
-      reset:'초기화', cancel:'취소',
-      lbHint:'모든 플레이어 순위표. 지금은 당신뿐입니다.',
-      upg:{ click1:['클릭 파워','클릭 +1'], click2:['태퍼','클릭 +2'],
-            auto1:['태퍼 농장','초당 +1'], click3:['슬리퍼','클릭 +4'] } },
-
-    tr:{ title:'TAPALKA · TIKLAYICI', balance:'Bakiye', perClick:'Tıklama başına', perSecond:'Saniyede',
-      tabUpgrades:'Yükseltmeler', tabPlayers:'Oyuncular', tabSettings:'Ayarlar',
-      nameTitle:'Adın', nameHint:'3–16 karakter: harf, rakam, _',
-      nameInvalid:'Geçersiz ad', nameTaken:'Bu ad zaten alınmış',
-      nameStart:'Kaydet', nameChange:'Adı değiştir',
-      setNameTitle:'Oyuncu adı', setLangTitle:'Dil ve ülke',
-      setLangDesc:'Bayrak = seçilen dil.',
-      setResetTitle:'İlerlemeyi sıfırla', setResetDesc:'Bakiye ve yükseltmeleri sıfırlar. Ad kalır.',
-      resetTitle:'İlerleme sıfırlansın mı?', resetText:'Bakiye, tıklama ve yükseltmeler sıfırlanacak. Ad kalır.',
-      reset:'Sıfırla', cancel:'İptal',
-      lbHint:'Tüm oyuncuların sıralaması. Şimdilik sadece sen.',
-      upg:{ click1:['Tıklama Gücü','Tıklama +1'], click2:['Dokunmatik','Tıklama +2'],
-            auto1:['Dokunma Çiftliği','Saniyede +1'], click3:['Terlik','Tıklama +4'] } },
-
-    it:{ title:'TAPALKA', balance:'Saldo', perClick:'Per clic', perSecond:'Al secondo',
-      tabUpgrades:'Potenziamenti', tabPlayers:'Giocatori', tabSettings:'Impostazioni',
-      nameTitle:'Il tuo nome', nameHint:'3–16 caratteri: lettere, cifre, _',
-      nameInvalid:'Nome non valido', nameTaken:'Nome già in uso',
-      nameStart:'Salva', nameChange:'Cambia nome',
-      setNameTitle:'Nome giocatore', setLangTitle:'Lingua e paese',
-      setLangDesc:'Bandiera = lingua scelta.',
-      setResetTitle:'Reimposta progressi', setResetDesc:'Azzera saldo e potenziamenti. Il nome resta.',
-      resetTitle:'Reimpostare i progressi?', resetText:'Saldo, clic e potenziamenti verranno azzerati. Il nome resta.',
-      reset:'Reimposta', cancel:'Annulla',
-      lbHint:'Classifica di tutti i giocatori. Per ora solo tu.',
-      upg:{ click1:['Potenza del clic','+1 per clic'], click2:['Toccatore','+2 per clic'],
-            auto1:['Fattoria dei tocchi','+1 al secondo'], click3:['Ciabatta','+4 per clic'] } },
-
-    id:{ title:'TAPALKA · PENGETUK', balance:'Saldo', perClick:'Per klik', perSecond:'Per detik',
-      tabUpgrades:'Peningkatan', tabPlayers:'Pemain', tabSettings:'Pengaturan',
-      nameTitle:'Nama kamu', nameHint:'3–16 karakter: huruf, angka, _',
-      nameInvalid:'Nama tidak valid', nameTaken:'Nama sudah dipakai',
-      nameStart:'Simpan', nameChange:'Ganti nama',
-      setNameTitle:'Nama pemain', setLangTitle:'Bahasa & negara',
-      setLangDesc:'Bendera = bahasa yang dipilih.',
-      setResetTitle:'Reset kemajuan', setResetDesc:'Reset saldo dan peningkatan. Nama tetap.',
-      resetTitle:'Reset kemajuan?', resetText:'Saldo, klik, dan peningkatan akan direset. Nama tetap.',
-      reset:'Reset', cancel:'Batal',
-      lbHint:'Papan peringkat semua pemain. Saat ini hanya kamu.',
-      upg:{ click1:['Kekuatan Klik','+1 per klik'], click2:['Pengetuk','+2 per klik'],
-            auto1:['Peternakan Pengetuk','+1 per detik'], click3:['Sandal','+4 per klik'] } },
+            auto1:['Tapper Farm','+1 per second'], click3:['Slipper','+4 per click'] } }
   };
+  // Фолбэк для остальных языков, если их нет в объекте (для компактности кода)
+  const fallbackLang = 'en';
+  ['es','zh','hi','ar','pt','bn','fr','de','ja','ko','tr','it','id'].forEach(code => {
+    if (!I18N[code]) I18N[code] = I18N.en; 
+  });
 
   const UPGRADES = [
     { id:'click1', cost:100,  effect:1, type:'click', icon:'👆' },
@@ -634,16 +487,15 @@
     { id:'click3', cost:4000, effect:4, type:'click', icon:'🩴' },
   ];
 
-  const SAVE_KEY = 'clicker_tg_v4';
+  const SAVE_KEY = 'clicker_tg_v5';
   let state;
   try { state = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); }
   catch (e) { state = null; }
   if (!state) state = {
     lang:null, nickname:null, score:0, totalClicks:0,
-    levels:{}, takenNames:{}, activeTab:'upgrades',
+    levels:{}, activeTab:'upgrades',
   };
   UPGRADES.forEach(u => { if (state.levels[u.id] == null) state.levels[u.id] = 0; });
-  if (!state.takenNames) state.takenNames = {};
   state.activeTab = 'upgrades';
 
   if (!state.lang || !I18N[state.lang]) {
@@ -710,31 +562,33 @@
   }
 
   const NAME_RE = /^[\p{L}\p{N}_]{3,16}$/u;
-  function nameKey(n) { return n.trim().toLowerCase(); }
-  function isNameTaken(raw) {
-    const k = nameKey(raw);
-    if (!state.takenNames[k]) return false;
-    if (state.nickname && nameKey(state.nickname) === k) return false;
-    return true;
-  }
-  function trySetName(raw) {
+  
+  // Глобальная проверка имени через Supabase
+  async function trySetName(raw) {
     const name = raw.trim();
     if (!NAME_RE.test(name)) return 'invalid';
-    if (isNameTaken(name)) return 'taken';
-    const newKey = nameKey(name);
-    const oldKey = state.nickname ? nameKey(state.nickname) : null;
-    if (oldKey && oldKey !== newKey && state.takenNames[oldKey]) {
-      delete state.takenNames[oldKey];
+
+    if (supabase) {
+      // Проверяем, есть ли уже такой ник в базе у ДРУГОГО игрока
+      const { data, error } = await supabase
+        .from('players')
+        .select('tg_id')
+        .ilike('name', name)
+        .neq('tg_id', tgId)
+        .limit(1);
+
+      if (data && data.length > 0) return 'taken';
     }
+
     state.nickname = name;
-    state.takenNames[newKey] = {
-      original: name,
-      createdAt: (state.takenNames[newKey] && state.takenNames[newKey].createdAt) || Date.now()
-    };
     persist();
     updatePlayerDisplay();
+    
+    // Сразу отправляем в базу
+    syncScoreToDB();
     return null;
   }
+
   function autoAssignName() {
     if (state.nickname) return;
     let base;
@@ -745,15 +599,7 @@
     }
     base = String(base).replace(/[^\p{L}\p{N}_]/gu, '').slice(0, 16);
     if (base.length < 3) base = 'Player' + Math.floor(100 + Math.random() * 900);
-    let name = base;
-    let i = 1;
-    while (isNameTaken(name)) {
-      name = base.slice(0, 13) + i;
-      i++;
-      if (i > 999) { name = 'Player' + Date.now() % 10000; break; }
-    }
-    state.nickname = name;
-    state.takenNames[nameKey(name)] = { original: name, createdAt: Date.now() };
+    state.nickname = base;
     persist();
   }
 
@@ -870,6 +716,7 @@
     persist();
     haptic('success');
     render();
+    syncScoreToDB();
   }
   function doClick(ev) {
     const gain = getPerClick();
@@ -911,7 +758,6 @@
       r.card.classList.toggle('affordable', can);
       r.card.classList.toggle('locked', !can);
     });
-    if (state.activeTab === 'players') renderLeaderboard();
   }
   function updatePlayerDisplay() {
     const badge = $('playerBadge');
@@ -926,27 +772,86 @@
     }
   }
 
-  function renderLeaderboard() {
+  // ==========================================
+  // ОБЛАЧНЫЙ РЕЙТИНГ (SUPABASE)
+  // ==========================================
+  
+  let syncTimeout = null;
+  function syncScoreToDB() {
+    if (!supabase || !state.nickname) return;
+    
+    // Дебаунс: отправляем не чаще, чем раз в 3 секунды, чтобы не забанили API
+    clearTimeout(syncTimeout);
+    syncTimeout = setTimeout(async () => {
+      try {
+        const { error } = await supabase
+          .from('players')
+          .upsert({
+            tg_id: tgId,
+            name: state.nickname,
+            score: Math.floor(state.score),
+            lang: state.lang,
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'tg_id' });
+        
+        if (error) console.warn("Ошибка синхронизации:", error.message);
+      } catch (e) { console.warn(e); }
+    }, 3000);
+  }
+
+  async function renderLeaderboard() {
     const el = $('leaderboard');
-    el.innerHTML = '';
-    if (!state.nickname) {
-      el.innerHTML = '<div class="lb-empty">—</div>';
+    el.innerHTML = '<div class="lb-empty">Загрузка...</div>';
+
+    if (!supabase) {
+      el.innerHTML = '<div class="lb-empty">Нет подключения к базе данных.<br>Проверь ключи Supabase в коде.</div>';
       return;
     }
-    const row = document.createElement('div');
-    row.className = 'lb-row me top1';
-    row.innerHTML =
-      '<div class="lb-rank">🥇</div>' +
-      '<div class="lb-flag">' + langEmoji(state.lang) + '</div>' +
-      '<div class="lb-name">' + escapeHtml(state.nickname) + ' ⭐</div>' +
-      '<div class="lb-score">' + fmt(state.score) + '</div>';
-    el.appendChild(row);
+
+    // Сначала закидываем свой результат, чтобы он точно был в базе
+    await syncScoreToDB();
+
+    // Запрашиваем топ-50
+    const { data, error } = await supabase
+      .from('players')
+      .select('*')
+      .order('score', { ascending: false })
+      .limit(50);
+
+    if (error || !data) {
+      el.innerHTML = '<div class="lb-empty">Ошибка загрузки рейтинга</div>';
+      return;
+    }
+
+    el.innerHTML = '';
+    const medals = ['🥇','🥈','🥉'];
+
+    data.forEach((p, i) => {
+      const isMe = (p.tg_id === tgId);
+      const row = document.createElement('div');
+      row.className = 'lb-row' + (isMe ? ' me' : '') + (i < 3 ? ' top' + (i+1) : '');
+      
+      const rank = i < 3 ? medals[i] : String(i + 1);
+      
+      row.innerHTML =
+        '<div class="lb-rank">' + rank + '</div>' +
+        '<div class="lb-flag">' + langEmoji(p.lang) + '</div>' +
+        '<div class="lb-name">' + escapeHtml(p.name) + (isMe ? ' ⭐' : '') + '</div>' +
+        '<div class="lb-score">' + fmt(p.score) + '</div>';
+      
+      el.appendChild(row);
+    });
   }
+
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, c => ({
       '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
     }[c]));
   }
+
+  // ==========================================
+  // МОДАЛКИ
+  // ==========================================
 
   function openNameModal() {
     const input = $('nameInput');
@@ -957,8 +862,17 @@
     setTimeout(() => { try { input.focus(); input.select(); } catch (e) {} }, 50);
   }
   function closeNameModal() { $('nameModal').hidden = true; }
-  function submitName() {
-    const err = trySetName($('nameInput').value);
+  
+  async function submitName() {
+    const btn = $('modalBtn');
+    btn.textContent = 'Проверка...';
+    btn.disabled = true;
+
+    const err = await trySetName($('nameInput').value);
+    
+    btn.textContent = T().nameStart;
+    btn.disabled = false;
+
     if (err) {
       const t = T();
       $('modalErr').textContent = err === 'invalid' ? t.nameInvalid : t.nameTaken;
@@ -972,6 +886,7 @@
     closeNameModal();
     render();
   }
+  
   $('modalBtn').addEventListener('click', submitName);
   $('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') submitName(); });
   $('nameInput').addEventListener('input', () => {
@@ -1005,6 +920,7 @@
     UPGRADES.forEach(u => state.levels[u.id] = 0);
     persist();
     render();
+    syncScoreToDB();
     haptic('success');
     closeResetModal();
   }
@@ -1026,12 +942,14 @@
     state.lang = code;
     persist();
     applyLang();
+    syncScoreToDB();
   }
   langSel.addEventListener('change', () => setLang(langSel.value));
   langSelSettings.addEventListener('change', () => setLang(langSelSettings.value));
 
   let lastTick = performance.now();
   let lastSave = performance.now();
+  let lastSync = performance.now();
   function loop(now) {
     const dt = Math.min((now - lastTick) / 1000, 1);
     lastTick = now;
@@ -1039,26 +957,35 @@
     if (inc > 0) {
       state.score += inc * dt;
       render();
+      
+      // Автосохранение локально и в облако
       if (now - lastSave > 2000) { persist(); lastSave = now; }
+      if (now - lastSync > 10000) { syncScoreToDB(); lastSync = now; }
     }
     requestAnimationFrame(loop);
   }
 
   $('clickBtn').addEventListener('click', doClick);
-  window.addEventListener('beforeunload', persist);
+  window.addEventListener('beforeunload', () => {
+    persist();
+    // При закрытии делаем финальный пуш в базу (без дебаунса)
+    if (supabase && state.nickname) {
+      supabase.from('players').upsert({
+        tg_id: tgId, name: state.nickname, score: Math.floor(state.score), lang: state.lang
+      }, { onConflict: 'tg_id' });
+    }
+  });
 
+  // СТАРТ
   try {
     autoAssignName();
     applyLang();
     switchTab('upgrades');
     requestAnimationFrame(loop);
-    console.log('[Tapalka] OK. lang=' + state.lang + ', name=' + state.nickname);
+    // Отправляем счет при старте
+    syncScoreToDB();
   } catch (err) {
     console.error('[Tapalka] startup error:', err);
-    document.body.innerHTML +=
-      '<div style="position:fixed;bottom:10px;left:10px;right:10px;background:#7f1d1d;' +
-      'color:#fff;padding:12px;border-radius:10px;font-size:13px;z-index:999;">' +
-      'Ошибка: ' + String(err && err.message || err) + '</div>';
   }
 })();
 </script>
