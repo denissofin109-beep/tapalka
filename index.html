@@ -320,7 +320,7 @@
     { id:'auto3',  baseCost:150000,effect:30, type:'auto',  icon:'🌌', mult:1.18 },
   ];
 
-  const SAVE_KEY = 'clicker_tg_v10';
+  const SAVE_KEY = 'clicker_tg_v11';
   let state;
   try { state = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); }
   catch (e) { state = null; }
@@ -422,48 +422,18 @@
 
     const b1 = document.createElement('div');
     b1.className = 'boost-card' + (cTime > 0 || state.score < 500 ? ' disabled' : '');
-    b1.innerHTML = `
-      <div class="boost-icon">⚡</div>
-      <div class="boost-info">
-        <div class="boost-name">Турбо-клик (x5)</div>
-        <div class="boost-desc">Клик дает x5 монет на 15 сек</div>
-        ${cTime > 0 ? `<div class="boost-active">Активен: ${Math.ceil(cTime/1000)}с</div>` : `<div class="boost-cost">💰 500</div>`}
-      </div>`;
-    b1.onclick = () => {
-      if (cTime > 0 || state.score < 500) return;
-      state.score -= 500; state.boostClickEnd = now + 15000;
-      persist(); render(); renderBoosts(); haptic('success');
-    };
+    b1.innerHTML = `<div class="boost-icon">⚡</div><div class="boost-info"><div class="boost-name">Турбо-клик (x5)</div><div class="boost-desc">Клик дает x5 монет на 15 сек</div>${cTime > 0 ? `<div class="boost-active">Активен: ${Math.ceil(cTime/1000)}с</div>` : `<div class="boost-cost">💰 500</div>`}</div>`;
+    b1.onclick = () => { if (cTime > 0 || state.score < 500) return; state.score -= 500; state.boostClickEnd = now + 15000; persist(); render(); renderBoosts(); haptic('success'); };
 
     const b2 = document.createElement('div');
     b2.className = 'boost-card' + (aTime > 0 || state.score < 2000 ? ' disabled' : '');
-    b2.innerHTML = `
-      <div class="boost-icon">💎</div>
-      <div class="boost-info">
-        <div class="boost-name">Золотая лихорадка (x3)</div>
-        <div class="boost-desc">Доход в секунду x3 на 30 сек</div>
-        ${aTime > 0 ? `<div class="boost-active">Активен: ${Math.ceil(aTime/1000)}с</div>` : `<div class="boost-cost">💰 2000</div>`}
-      </div>`;
-    b2.onclick = () => {
-      if (aTime > 0 || state.score < 2000) return;
-      state.score -= 2000; state.boostAutoEnd = now + 30000;
-      persist(); render(); renderBoosts(); haptic('success');
-    };
+    b2.innerHTML = `<div class="boost-icon">💎</div><div class="boost-info"><div class="boost-name">Золотая лихорадка (x3)</div><div class="boost-desc">Доход в секунду x3 на 30 сек</div>${aTime > 0 ? `<div class="boost-active">Активен: ${Math.ceil(aTime/1000)}с</div>` : `<div class="boost-cost">💰 2000</div>`}</div>`;
+    b2.onclick = () => { if (aTime > 0 || state.score < 2000) return; state.score -= 2000; state.boostAutoEnd = now + 30000; persist(); render(); renderBoosts(); haptic('success'); };
 
     const b3 = document.createElement('div');
     b3.className = 'boost-card' + (bTime > 0 ? ' disabled' : '');
-    b3.innerHTML = `
-      <div class="boost-icon">🎁</div>
-      <div class="boost-info">
-        <div class="boost-name">Бонус</div>
-        <div class="boost-desc">Мгновенно +500 монет</div>
-        ${bTime > 0 ? `<div class="boost-active">Ждать: ${Math.ceil(bTime/1000)}с</div>` : `<div class="boost-cost" style="color:var(--green);">Бесплатно</div>`}
-      </div>`;
-    b3.onclick = () => {
-      if (bTime > 0) return;
-      state.score += 500; state.lastBonus = now;
-      persist(); render(); renderBoosts(); haptic('success');
-    };
+    b3.innerHTML = `<div class="boost-icon">🎁</div><div class="boost-info"><div class="boost-name">Бонус</div><div class="boost-desc">Мгновенно +500 монет</div>${bTime > 0 ? `<div class="boost-active">Ждать: ${Math.ceil(bTime/1000)}с</div>` : `<div class="boost-cost" style="color:var(--green);">Бесплатно</div>`}</div>`;
+    b3.onclick = () => { if (bTime > 0) return; state.score += 500; state.lastBonus = now; persist(); render(); renderBoosts(); haptic('success'); };
 
     boostGrid.appendChild(b1); boostGrid.appendChild(b2); boostGrid.appendChild(b3);
   }
@@ -588,13 +558,12 @@
     await syncScoreToDB(true);
     
     try {
-      // Убрали жесткий фильтр, чтобы не было ошибки колонки
       const { data, error } = await supabase.from('players').select('*').order('score', { ascending: false }).limit(50);
       if (error) throw error;
       
       el.innerHTML = '';
       data.forEach((p, i) => {
-        if (p.is_banned) return; // Скрываем забаненных
+        if (p.is_banned) return; 
         const isMe = (p.tg_id === tgId);
         const row = document.createElement('div');
         row.className = 'lb-row' + (isMe ? ' me' : '') + (i < 3 ? ' top' + (i+1) : '');
