@@ -176,7 +176,7 @@
 
 <section class="panel" data-panel="players" hidden>
   <div class="leaderboard" id="leaderboard">
-    <div class="lb-empty">Загрузка рейтинга...</div>
+    <div class="lb-empty">Загрузка...</div>
   </div>
   <div class="lb-hint" id="lbHint">Топ-50 игроков со всего мира</div>
 </section>
@@ -320,7 +320,7 @@
     { id:'auto3',  baseCost:150000,effect:30, type:'auto',  icon:'🌌', mult:1.18 },
   ];
 
-  const SAVE_KEY = 'clicker_tg_v9';
+  const SAVE_KEY = 'clicker_tg_v10';
   let state;
   try { state = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); }
   catch (e) { state = null; }
@@ -418,9 +418,8 @@
     const now = Date.now();
     const cTime = Math.max(0, state.boostClickEnd - now);
     const aTime = Math.max(0, state.boostAutoEnd - now);
-    const bTime = Math.max(0, 60000 - (now - state.lastBonus)); // Бонус раз в минуту
+    const bTime = Math.max(0, 60000 - (now - state.lastBonus));
 
-    // Турбо-клик
     const b1 = document.createElement('div');
     b1.className = 'boost-card' + (cTime > 0 || state.score < 500 ? ' disabled' : '');
     b1.innerHTML = `
@@ -436,7 +435,6 @@
       persist(); render(); renderBoosts(); haptic('success');
     };
 
-    // Золотая лихорадка
     const b2 = document.createElement('div');
     b2.className = 'boost-card' + (aTime > 0 || state.score < 2000 ? ' disabled' : '');
     b2.innerHTML = `
@@ -452,7 +450,6 @@
       persist(); render(); renderBoosts(); haptic('success');
     };
 
-    // Бонус
     const b3 = document.createElement('div');
     b3.className = 'boost-card' + (bTime > 0 ? ' disabled' : '');
     b3.innerHTML = `
@@ -584,16 +581,20 @@
   async function renderLeaderboard() {
     const el = $('leaderboard');
     if (!el.querySelector('.lb-row')) el.innerHTML = '<div class="lb-empty">Загрузка...</div>';
-    if (!supabase) return;
+    if (!supabase) {
+      el.innerHTML = '<div class="lb-empty" style="color:red">Нет подключения к базе!</div>';
+      return;
+    }
     await syncScoreToDB(true);
     
     try {
+      // Убрали жесткий фильтр, чтобы не было ошибки колонки
       const { data, error } = await supabase.from('players').select('*').order('score', { ascending: false }).limit(50);
       if (error) throw error;
       
       el.innerHTML = '';
       data.forEach((p, i) => {
-        if (p.is_banned) return;
+        if (p.is_banned) return; // Скрываем забаненных
         const isMe = (p.tg_id === tgId);
         const row = document.createElement('div');
         row.className = 'lb-row' + (isMe ? ' me' : '') + (i < 3 ? ' top' + (i+1) : '');
@@ -618,15 +619,18 @@
         el.appendChild(row);
       });
     } catch (e) {
-      if (!el.querySelector('.lb-row')) el.innerHTML = `<div class="lb-empty" style="color:red">Ошибка: ${e.message}</div>`;
+      el.innerHTML = `<div class="lb-empty" style="color:red; word-break:break-all;">
+        Ошибка базы: ${e.message}<br><br>
+        <span style="font-size:11px;">Проверь, что в Supabase выполнены команды ALTER TABLE!</span>
+      </div>`;
     }
   }
 
   window.praisePlayer = async function(name, id) {
     if (!supabase || id == tgId) return;
     haptic('success');
-    const { data } = await supabase.from('players').select('praises').eq('tg_id', id).single();
-    if (data) {
+    const { data, error } = await supabase.from('players').select('praises').eq('tg_id', id).single();
+    if (!error && data) {
       await supabase.from('players').update({ praises: (data.praises || 0) + 1 }).eq('tg_id', id);
       renderLeaderboard();
     }
@@ -678,19 +682,11 @@
   function loop(now) {
     const dt = Math.min((now - lastTick) / 1000, 1);
     lastTick = now;
-    
-    // Пассивный доход
-    if (getPerSecond() > 0) { 
-      state.score += getPerSecond() * dt; 
-      render(); 
-    }
-
-    // Обновление таймеров бустов (раз в секунду)
+    if (getPerSecond() > 0) { state.score += getPerSecond() * dt; render(); }
     if (state.activeTab === 'boosts' && now - lastBoostRender > 1000) {
       renderBoosts();
       lastBoostRender = now;
     }
-    
     requestAnimationFrame(loop);
   }
 
