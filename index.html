@@ -175,6 +175,7 @@
 </section>
 
 <section class="panel" data-panel="players" hidden>
+  <button class="btn primary" id="btnTestDb" style="margin-bottom:10px;">🔄 Тест базы</button>
   <div class="leaderboard" id="leaderboard">
     <div class="lb-empty">Загрузка...</div>
   </div>
@@ -320,7 +321,7 @@
     { id:'auto3',  baseCost:150000,effect:30, type:'auto',  icon:'🌌', mult:1.18 },
   ];
 
-  const SAVE_KEY = 'clicker_tg_v11';
+  const SAVE_KEY = 'clicker_tg_v12';
   let state;
   try { state = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); }
   catch (e) { state = null; }
@@ -660,6 +661,29 @@
   }
 
   $('clickBtn').addEventListener('click', doClick);
+
+  // Кнопка теста базы
+  $('btnTestDb').addEventListener('click', async () => {
+    const el = $('leaderboard');
+    el.innerHTML = '<div class="lb-empty">Тестируем базу...</div>';
+    
+    if (!supabase) {
+      el.innerHTML = '<div class="lb-empty" style="color:red">Ошибка: Библиотека Supabase не загрузилась!</div>';
+      return;
+    }
+
+    try {
+      const { data, error } = await supabase.from('players').select('*').limit(1);
+      if (error) throw error;
+      el.innerHTML = '<div class="lb-empty" style="color:var(--green)">Успешно! База работает.<br><br>Загружаем рейтинг...</div>';
+      renderLeaderboard();
+    } catch (e) {
+      el.innerHTML = `<div class="lb-empty" style="color:red; word-break:break-word;">
+        <b>Ошибка подключения:</b><br>${e.message}<br><br>
+        <span style="font-size:11px; opacity:0.8">Убедись, что ты выполнил SQL-код в Supabase!</span>
+      </div>`;
+    }
+  });
 
   try {
     if (!state.nickname) {
