@@ -279,7 +279,7 @@
     { id:'auto3',  baseCost:500000, effect:30, type:'auto',  icon:'🌌', mult:1.2 },
   ];
 
-  const SAVE_KEY = 'clicker_tg_v20';
+  const SAVE_KEY = 'clicker_tg_v21';
   let state;
   try { state = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); }
   catch (e) { state = null; }
@@ -295,7 +295,7 @@
   function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {} }
 
   const $ = id => document.getElementById(id);
-  function fmt(n) { n = Math.floor(n); return n < 1000 ? n.toLocaleString() : new Intl.NumberFormat('en', { notation:'compact', maxFractionDigits:2 }).format(n); }
+  function fmt(n) { n = Math.floor(n); return n < 1000 ? n.toLocaleString() : new Intl.NumberFormat('en', { notation:'compact', maximumFractionDigits:2 }).format(n); }
   
   function getSkinBonus() {
     const s = SKINS.find(x => x.id === state.currentSkin);
@@ -333,7 +333,6 @@
   }
   document.querySelectorAll('.tab-btn[data-tab]').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
 
-  // Sub-tabs в магазине
   $('subTabSkins').addEventListener('click', () => {
     $('subTabSkins').classList.add('active'); $('subTabBg').classList.remove('active');
     $('skinsGrid').hidden = false; $('bgGrid').hidden = true;
@@ -357,7 +356,6 @@
     });
   }
 
-  // Отрисовка магазина улучшений
   const shopEl = $('shop');
   UPGRADES.forEach(u => {
     const tr = I18N.upg[u.id] || I18N.upg.click1;
@@ -374,7 +372,6 @@
     shopEl.appendChild(card);
   });
 
-  // Скины
   function renderSkins() {
     const grid = $('skinsGrid'); grid.innerHTML = '';
     SKINS.forEach(s => {
@@ -394,7 +391,6 @@
     });
   }
 
-  // Фоны
   function renderBgs() {
     const grid = $('bgGrid'); grid.innerHTML = '';
     BACKGROUNDS.forEach(b => {
@@ -414,7 +410,6 @@
     });
   }
 
-  // Бусты
   const boostGrid = $('boostGrid');
   function renderBoosts() {
     boostGrid.innerHTML = '';
@@ -444,7 +439,6 @@
     boostGrid.appendChild(createBoost('🎁', 'Бонус', 'Мгновенно +5000 монет', 0, 0, 'bonus'));
   }
 
-  // Рейтинг и Топ-3
   let syncTimeout = null;
   function syncScoreToDB(force) {
     if (!supabase || !state.nickname) return;
@@ -559,7 +553,6 @@
     requestAnimationFrame(loop);
     syncScoreToDB();
     
-    // ОБНОВЛЕНИЕ РЕЙТИНГА КАЖДУЮ СЕКУНДУ
     setInterval(() => { if (state.activeTab === 'players') renderLeaderboard(); }, 1000);
     
   } catch (err) { console.error(err); }
