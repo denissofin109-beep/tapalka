@@ -321,7 +321,7 @@
     { id:'auto3',  baseCost:150000,effect:30, type:'auto',  icon:'🌌', mult:1.18 },
   ];
 
-  const SAVE_KEY = 'clicker_tg_v15';
+  const SAVE_KEY = 'clicker_tg_v16';
   let state;
   try { state = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); }
   catch (e) { state = null; }
@@ -539,16 +539,28 @@
     }
   }
 
+  // ИСПРАВЛЕНА ОТПРАВКА В БАЗУ (УБРАН .catch)
   let syncTimeout = null;
   function syncScoreToDB(force) {
     if (!supabase || !state.nickname) return Promise.resolve();
     clearTimeout(syncTimeout);
     const payload = { tg_id: tgId, name: state.nickname, score: Math.floor(state.score), lang: state.lang, skin: state.currentSkin, praises: state.praises };
-    if (force) return supabase.from('players').upsert(payload, { onConflict: 'tg_id' }).catch(e => console.warn(e));
-    syncTimeout = setTimeout(() => supabase.from('players').upsert(payload, { onConflict: 'tg_id' }).catch(e => console.warn(e)), 1500);
+    
+    async function doSync() {
+      try {
+        const { error } = await supabase.from('players').upsert(payload, { onConflict: 'tg_id' });
+        if (error) console.warn('Sync error:', error);
+      } catch (e) {
+        console.warn('Sync error:', e);
+      }
+    }
+
+    if (force) { doSync(); return Promise.resolve(); }
+    syncTimeout = setTimeout(doSync, 1500);
     return Promise.resolve();
   }
 
+  // ИСПРАВЛЕНА ЗАГРУЗКА РЕЙТИНГА
   async function renderLeaderboard() {
     const el = $('leaderboard');
     if (!el.querySelector('.lb-row')) el.innerHTML = '<div class="lb-empty">Загрузка...</div>';
