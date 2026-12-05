@@ -36,7 +36,7 @@
   .bg-neon { background: linear-gradient(45deg, #ff00cc, #333399); }
   .bg-lava { background: linear-gradient(180deg, #870000 0%, #190a05 100%); }
   
-  /* 16-БИТНЫЕ ФОНЫ (ПИКСЕЛЬНЫЕ) */
+  /* 16-БИТНЫЕ ФОНЫ */
   .bg-pixel-mountain { background: linear-gradient(180deg, #6eb6ff 0%, #6eb6ff 50%, #3e7c3e 50%, #3e7c3e 100%); image-rendering: pixelated; }
   .bg-pixel-night { background: linear-gradient(180deg, #000033 0%, #000033 60%, #1a0033 60%, #1a0033 100%); image-rendering: pixelated; }
   .bg-pixel-city { background: linear-gradient(180deg, #2b2b2b 0%, #2b2b2b 50%, #555 50%, #555 100%); image-rendering: pixelated; }
@@ -280,7 +280,7 @@
     { id:'auto3',  baseCost:500000, effect:30, type:'auto',  icon:'🌌', mult:1.2 },
   ];
 
-  const SAVE_KEY = 'clicker_tg_v33';
+  const SAVE_KEY = 'clicker_tg_v34';
   let state;
   try { state = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); }
   catch (e) { state = null; }
@@ -345,13 +345,18 @@
   }
   document.querySelectorAll('.tab-btn[data-tab]').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
 
+  // Переключение вкладок Скины/Фоны
   $('subTabSkins').addEventListener('click', () => {
-    $('subTabSkins').classList.add('active'); $('subTabBg').classList.remove('active');
-    $('skinsGrid').hidden = false; $('bgGrid').hidden = true;
+    $('subTabSkins').classList.add('active'); 
+    $('subTabBg').classList.remove('active');
+    $('skinsGrid').hidden = false; 
+    $('bgGrid').hidden = true;
   });
   $('subTabBg').addEventListener('click', () => {
-    $('subTabBg').classList.add('active'); $('subTabSkins').classList.remove('active');
-    $('skinsGrid').hidden = true; $('bgGrid').hidden = false;
+    $('subTabBg').classList.add('active'); 
+    $('subTabSkins').classList.remove('active');
+    $('skinsGrid').hidden = true; 
+    $('bgGrid').hidden = false;
   });
 
   function render() {
