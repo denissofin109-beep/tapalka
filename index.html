@@ -222,10 +222,17 @@
   'use strict';
 
   const ADMIN_ID = '7883159822'; 
+  
+  // ВСТАВЛЯЕМ КЛЮЧ В URL, ЧТОБЫ БАЗА ТОЧНО ЕГО УВИДЕЛА
   const SUPABASE_URL = 'https://xscdduzlixwfgcoygkyj.supabase.co';
   const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhzY2RkdXpsaXh3Zmdjb3lna3lqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxNDU5OTgsImV4cCI6MjExMTcyMTk5OH0.dCK5F7-ehluPcz8x7gtZOxvVUr8ic-usGmV_NSFT-d4';
 
-  let supabase = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+  // Передаем ключ явно в заголовках
+  let supabase = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+    global: {
+      headers: { 'apikey': SUPABASE_KEY }
+    }
+  }) : null;
 
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   let tgUser = null;
@@ -321,7 +328,7 @@
     { id:'auto3',  baseCost:150000,effect:30, type:'auto',  icon:'🌌', mult:1.18 },
   ];
 
-  const SAVE_KEY = 'clicker_tg_v16';
+  const SAVE_KEY = 'clicker_tg_v17';
   let state;
   try { state = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); }
   catch (e) { state = null; }
@@ -539,7 +546,6 @@
     }
   }
 
-  // ИСПРАВЛЕНА ОТПРАВКА В БАЗУ (УБРАН .catch)
   let syncTimeout = null;
   function syncScoreToDB(force) {
     if (!supabase || !state.nickname) return Promise.resolve();
@@ -560,7 +566,6 @@
     return Promise.resolve();
   }
 
-  // ИСПРАВЛЕНА ЗАГРУЗКА РЕЙТИНГА
   async function renderLeaderboard() {
     const el = $('leaderboard');
     if (!el.querySelector('.lb-row')) el.innerHTML = '<div class="lb-empty">Загрузка...</div>';
