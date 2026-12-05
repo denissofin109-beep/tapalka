@@ -163,12 +163,10 @@
     <button class="tab-btn" id="subTabBg" style="font-size:12px;">🖼️ Фоны</button>
   </div>
   
-  <!-- Контейнер для СКИНОВ -->
   <div id="skinsContainer" style="width:100%; display:flex; flex-direction:column; gap:10px;">
     <div id="skinsGrid" class="skins-grid"></div>
   </div>
 
-  <!-- Контейнер для ФОНОВ -->
   <div id="bgContainer" style="width:100%; display:none; flex-direction:column; gap:10px;">
     <div id="bgGrid" class="backgrounds-grid"></div>
   </div>
@@ -259,7 +257,17 @@
     { id: 'cyber', name: 'Кибер', price: 1000000, css: 'linear-gradient(45deg, #ff00ff, #00ffff, #ffff00)', bonus: 30 },
     { id: 'russia', name: 'Флаг РФ 🇷🇺', price: 300000, css: 'linear-gradient(180deg, #ffffff 33%, #0039a6 33%, #0039a6 66%, #d52b1e 66%)', bonus: 10 },
     { id: 'usa', name: 'Флаг США 🇺🇸', price: 400000, css: 'repeating-linear-gradient(0deg, #b22234, #b22234 10%, #fff 10%, #fff 20%)', bonus: 10 },
-    { id: 'brazil', name: 'Флаг Бразилии 🇧🇷', price: 450000, css: 'radial-gradient(circle at 50% 50%, #ffdf00 20%, #009c3b 21%)', bonus: 10 }
+    { id: 'brazil', name: 'Флаг Бразилии 🇧🇷', price: 450000, css: 'radial-gradient(circle at 50% 50%, #ffdf00 20%, #009c3b 21%)', bonus: 10 },
+    
+    // 16-БИТНЫЕ СКИНЫ
+    { id: 'mario', name: 'Кепка Марио', price: 600000, css: 'radial-gradient(circle at 50% 50%, #ff0000 40%, #990000 100%)', bonus: 35 },
+    { id: 'sonic', name: 'Ёж Соник', price: 650000, css: 'radial-gradient(circle at 50% 50%, #0000ff 40%, #000066 100%)', bonus: 40 },
+    { id: 'pacman', name: 'Пакман', price: 700000, css: 'radial-gradient(circle at 50% 50%, #ffff00 60%, #000000 100%)', bonus: 45 },
+    { id: 'zelda', name: 'Сердце Зельды', price: 800000, css: 'radial-gradient(circle at 50% 50%, #ff0000 50%, #660000 100%)', bonus: 50 },
+    { id: 'star', name: 'Звезда Кирби', price: 900000, css: 'radial-gradient(circle at 50% 50%, #ffcc00 40%, #ff69b4 100%)', bonus: 60 },
+    { id: 'galaga', name: 'Корабль Galaga', price: 1000000, css: 'repeating-linear-gradient(45deg, #ffffff, #ffffff 10%, #0000ff 10%, #0000ff 20%)', bonus: 70 },
+    { id: 'block', name: 'Блок Марио', price: 1200000, css: 'repeating-linear-gradient(45deg, #00ff00, #00ff00 10%, #003300 10%, #003300 20%)', bonus: 80 },
+    { id: 'ring', name: 'Кольцо Соника', price: 1500000, css: 'radial-gradient(circle at 50% 50%, #ffd700 40%, #b8860b 60%, #000000 100%)', bonus: 100 }
   ];
 
   const BACKGROUNDS = [
@@ -288,7 +296,7 @@
     { id:'auto3',  baseCost:500000, effect:30, type:'auto',  icon:'🌌', mult:1.2 },
   ];
 
-  const SAVE_KEY = 'clicker_tg_v35';
+  const SAVE_KEY = 'clicker_tg_v40';
   let state;
   try { state = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); }
   catch (e) { state = null; }
@@ -353,7 +361,6 @@
   }
   document.querySelectorAll('.tab-btn[data-tab]').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
 
-  // Переключение контейнеров через display
   $('subTabSkins').addEventListener('click', () => {
     $('subTabSkins').classList.add('active'); 
     $('subTabBg').classList.remove('active');
