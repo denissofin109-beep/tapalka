@@ -321,7 +321,7 @@
     { id:'auto3',  baseCost:150000,effect:30, type:'auto',  icon:'🌌', mult:1.18 },
   ];
 
-  const SAVE_KEY = 'clicker_tg_v14';
+  const SAVE_KEY = 'clicker_tg_v15';
   let state;
   try { state = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); }
   catch (e) { state = null; }
@@ -664,7 +664,7 @@
 
   $('btnTestDb').addEventListener('click', async () => {
     const el = $('leaderboard');
-    el.innerHTML = '<div class="lb-empty">Тестируем базу...</div>';
+    el.innerHTML = '<div class="lb-empty">Тестируем базу (ждем 5 секунд)...</div>';
     
     if (!supabase) {
       el.innerHTML = '<div class="lb-empty" style="color:red">Ошибка: Библиотека Supabase не загрузилась!</div>';
@@ -672,14 +672,22 @@
     }
 
     try {
-      const { data, error } = await supabase.from('players').select('*').limit(1);
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error("Превышено время ожидания (5 сек). Возможно, провайдер блокирует Supabase. Попробуйте VPN.")), 5000)
+      );
+
+      const fetchPromise = supabase.from('players').select('*').limit(1);
+      
+      const { data, error } = await Promise.race([fetchPromise, timeoutPromise]);
+      
       if (error) throw error;
+      
       el.innerHTML = '<div class="lb-empty" style="color:var(--green)">Успешно! База работает.<br><br>Загружаем рейтинг...</div>';
       renderLeaderboard();
     } catch (e) {
       el.innerHTML = `<div class="lb-empty" style="color:red; word-break:break-word;">
-        <b>Ошибка подключения:</b><br>${e.message}<br><br>
-        <span style="font-size:11px; opacity:0.8">Убедись, что ты выполнил SQL-код в Supabase!</span>
+        <b>Ошибка:</b><br>${e.message}<br><br>
+        <span style="font-size:11px; opacity:0.8">Если это таймаут, значит запрос блокируется сетью (нужен VPN).</span>
       </div>`;
     }
   });
