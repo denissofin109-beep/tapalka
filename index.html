@@ -68,7 +68,7 @@
   
   .top-players { display: flex; justify-content: center; gap: 15px; margin-bottom: 10px; width: 100%; }
   .top-player { text-align: center; font-size: 12px; font-weight: 700; position: relative; }
-  .top-player .avatar { width: 40px; height: 40px; border-radius: 50%; margin: 0 auto 5px; display: flex; align-items: center; justify-content: center; font-size: 20px; border: 2px solid #fff; }
+  .top-player .avatar { width: 40px; height: 40px; border-radius: 50%; margin: 0 auto 5px; display: flex; align-items: center; justify-content: center; font-size: 20px; border: 2px solid #fff; background-size: cover; background-position: center; image-rendering: pixelated; }
   .top-player:nth-child(1) .avatar { border-color: #fbbf24; width: 50px; height: 50px; font-size: 24px; }
   .top-player:nth-child(2) .avatar { border-color: #cbd5e1; }
   .top-player:nth-child(3) .avatar { border-color: #b45309; }
@@ -115,6 +115,29 @@
   .modal-backdrop[hidden] { display: none !important; }
   .modal { background: linear-gradient(180deg, #1a2547, #131a33); border: 1px solid rgba(255,255,255,0.1); border-radius: 18px; padding: 22px; width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 12px; }
   .modal input { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); border-radius: 10px; padding: 12px; font-size: 16px; color: var(--text); }
+  
+  /* ПИКСЕЛЬНЫЕ РИСУНКИ ДЛЯ СКИНОВ */
+  .skin-preview, .click-btn { background-size: cover; background-position: center; image-rendering: pixelated; }
+  
+  .s-mario { background: #ff0000; position: relative; }
+  .s-mario::after { content: ''; position: absolute; bottom: 20%; left: 20%; width: 60%; height: 20%; background: #000; }
+
+  .s-sonic { background: #0000ff; position: relative; }
+  .s-sonic::after { content: ''; position: absolute; top: 30%; left: 30%; width: 40%; height: 40%; border: 6px solid #ffd700; border-radius: 50%; box-sizing: border-box; }
+
+  .s-pacman { background: #ffff00; border-radius: 50%; position: relative; }
+  .s-pacman::after { content: ''; position: absolute; top: 50%; right: 0; width: 50%; height: 50%; background: #000; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+
+  .s-zelda { background: #ff0000; position: relative; }
+  .s-zelda::after { content: '♥'; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 40px; color: #fff; }
+
+  .s-star { background: #ffcc00; clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+
+  .s-galaga { background: #000; position: relative; }
+  .s-galaga::after { content: '▲'; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 40px; color: #00ff00; }
+
+  .s-block { background: #d2691e; position: relative; }
+  .s-block::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, transparent, transparent 10px, #000 10px, #000 12px), repeating-linear-gradient(90deg, transparent, transparent 10px, #000 10px, #000 12px); }
 </style>
 </head>
 <body id="mainBody">
@@ -259,15 +282,13 @@
     { id: 'usa', name: 'Флаг США 🇺🇸', price: 400000, css: 'repeating-linear-gradient(0deg, #b22234, #b22234 10%, #fff 10%, #fff 20%)', bonus: 10 },
     { id: 'brazil', name: 'Флаг Бразилии 🇧🇷', price: 450000, css: 'radial-gradient(circle at 50% 50%, #ffdf00 20%, #009c3b 21%)', bonus: 10 },
     
-    // 16-БИТНЫЕ СКИНЫ
-    { id: 'mario', name: 'Кепка Марио', price: 600000, css: 'radial-gradient(circle at 50% 50%, #ff0000 40%, #990000 100%)', bonus: 35 },
-    { id: 'sonic', name: 'Ёж Соник', price: 650000, css: 'radial-gradient(circle at 50% 50%, #0000ff 40%, #000066 100%)', bonus: 40 },
-    { id: 'pacman', name: 'Пакман', price: 700000, css: 'radial-gradient(circle at 50% 50%, #ffff00 60%, #000000 100%)', bonus: 45 },
-    { id: 'zelda', name: 'Сердце Зельды', price: 800000, css: 'radial-gradient(circle at 50% 50%, #ff0000 50%, #660000 100%)', bonus: 50 },
-    { id: 'star', name: 'Звезда Кирби', price: 900000, css: 'radial-gradient(circle at 50% 50%, #ffcc00 40%, #ff69b4 100%)', bonus: 60 },
-    { id: 'galaga', name: 'Корабль Galaga', price: 1000000, css: 'repeating-linear-gradient(45deg, #ffffff, #ffffff 10%, #0000ff 10%, #0000ff 20%)', bonus: 70 },
-    { id: 'block', name: 'Блок Марио', price: 1200000, css: 'repeating-linear-gradient(45deg, #00ff00, #00ff00 10%, #003300 10%, #003300 20%)', bonus: 80 },
-    { id: 'ring', name: 'Кольцо Соника', price: 1500000, css: 'radial-gradient(circle at 50% 50%, #ffd700 40%, #b8860b 60%, #000000 100%)', bonus: 100 }
+    { id: 'mario', name: 'Кепка Марио', price: 600000, art: 's-mario', bonus: 35 },
+    { id: 'sonic', name: 'Ёж Соник', price: 650000, art: 's-sonic', bonus: 40 },
+    { id: 'pacman', name: 'Пакман', price: 700000, art: 's-pacman', bonus: 45 },
+    { id: 'zelda', name: 'Сердце Зельды', price: 800000, art: 's-zelda', bonus: 50 },
+    { id: 'star', name: 'Звезда Кирби', price: 900000, art: 's-star', bonus: 60 },
+    { id: 'galaga', name: 'Корабль Galaga', price: 1000000, art: 's-galaga', bonus: 70 },
+    { id: 'block', name: 'Блок Марио', price: 1200000, art: 's-block', bonus: 80 }
   ];
 
   const BACKGROUNDS = [
@@ -296,7 +317,7 @@
     { id:'auto3',  baseCost:500000, effect:30, type:'auto',  icon:'🌌', mult:1.2 },
   ];
 
-  const SAVE_KEY = 'clicker_tg_v41';
+  const SAVE_KEY = 'clicker_tg_v50';
   let state;
   try { state = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); }
   catch (e) { state = null; }
@@ -336,8 +357,17 @@
   function getUpgradeCost(u) { return Math.floor(u.baseCost * Math.pow(u.mult, state.levels[u.id])); }
 
   function updateAppearance() {
+    const btn = $('clickBtn');
     const skin = SKINS.find(s => s.id === state.currentSkin) || SKINS[0];
-    $('clickBtn').style.background = skin.css;
+    
+    btn.style.background = '';
+    btn.className = 'click-btn';
+    
+    if (skin.art) {
+      btn.classList.add(skin.art);
+    } else {
+      btn.style.background = skin.css;
+    }
     
     const bg = BACKGROUNDS.find(b => b.id === state.currentBg) || BACKGROUNDS[0];
     $('mainBody').className = bg.class;
@@ -411,7 +441,12 @@
       const active = state.currentSkin === s.id;
       const card = document.createElement('div');
       card.className = 'skin-card' + (state.score >= s.price && !has ? ' affordable' : '');
-      card.innerHTML = `<div class="skin-preview" style="background:${s.css}"></div><div class="card-body" style="flex:1;"><div class="card-name" style="font-size:13px;">${s.name}</div><div class="card-cost" style="font-size:12px;color:${has ? 'var(--green)' : 'var(--gold)'}">${has ? (active ? 'Активен' : 'Выбрать') : '💰 ' + fmt(s.price)}</div><div style="font-size:10px; color:var(--accent);">+${s.bonus} к клику</div></div>`;
+      
+      const previewClass = s.art ? s.art : '';
+      const previewStyle = s.art ? '' : `background:${s.css}`;
+      
+      card.innerHTML = `<div class="skin-preview ${previewClass}" style="${previewStyle}"></div><div class="card-body" style="flex:1;"><div class="card-name" style="font-size:13px;">${s.name}</div><div class="card-cost" style="font-size:12px;color:${has ? 'var(--green)' : 'var(--gold)'}">${has ? (active ? 'Активен' : 'Выбрать') : '💰 ' + fmt(s.price)}</div><div style="font-size:10px; color:var(--accent);">+${s.bonus} к клику</div></div>`;
+      
       card.onclick = () => {
         if (has) { state.currentSkin = s.id; persist(); updateAppearance(); renderSkins(); }
         else if (state.score >= s.price) {
@@ -502,7 +537,9 @@
       topEl.innerHTML = '';
       top3.forEach((p, i) => {
         const skin = SKINS.find(s => s.id === p.skin) || SKINS[0];
-        topEl.innerHTML += `<div class="top-player"><div class="avatar" style="background:${skin.css}">${['🥇','🥈','🥉'][i]}</div><div style="font-size:10px; overflow:hidden; text-overflow:ellipsis; max-width:60px;">${p.name}</div></div>`;
+        const avatarClass = skin.art ? skin.art : '';
+        const avatarStyle = skin.art ? '' : `background:${skin.css}`;
+        topEl.innerHTML += `<div class="top-player"><div class="avatar ${avatarClass}" style="${avatarStyle}">${['🥇','🥈','🥉'][i]}</div><div style="font-size:10px; overflow:hidden; text-overflow:ellipsis; max-width:60px;">${p.name}</div></div>`;
       });
 
       data.forEach((p, i) => {
