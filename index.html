@@ -721,7 +721,7 @@
     requestAnimationFrame(loop);
     syncScoreToDB();
     
-    setInterval(() => { if (state.activeTab === 'players') renderLeaderboard(); }, 3000);
+    setInterval(() => { if (state.activeTab === 'players') renderLeaderboard(); }, 1000);
   } catch (err) { console.error(err); }
 })();
 </script>
