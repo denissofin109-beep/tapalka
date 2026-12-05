@@ -15,7 +15,6 @@
   }
   * { box-sizing:border-box; margin:0; padding:0; }
   html, body {
-    background: radial-gradient(circle at 50% 0%, var(--bg2) 0%, var(--bg) 60%);
     color: var(--text);
     font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
     min-height: 100vh;
@@ -37,6 +36,14 @@
   .bg-neon { background: linear-gradient(45deg, #ff00cc, #333399); }
   .bg-lava { background: linear-gradient(180deg, #870000 0%, #190a05 100%); }
   
+  /* 16-БИТНЫЕ ФОНЫ (ПИКСЕЛЬНЫЕ) */
+  .bg-pixel-mountain { background: linear-gradient(180deg, #6eb6ff 0%, #6eb6ff 50%, #3e7c3e 50%, #3e7c3e 100%); image-rendering: pixelated; }
+  .bg-pixel-night { background: linear-gradient(180deg, #000033 0%, #000033 60%, #1a0033 60%, #1a0033 100%); image-rendering: pixelated; }
+  .bg-pixel-city { background: linear-gradient(180deg, #2b2b2b 0%, #2b2b2b 50%, #555 50%, #555 100%); image-rendering: pixelated; }
+  .bg-pixel-ocean { background: linear-gradient(180deg, #00bfff 0%, #00bfff 50%, #00008b 50%, #00008b 100%); image-rendering: pixelated; }
+  .bg-pixel-desert { background: linear-gradient(180deg, #ffd700 0%, #ffd700 50%, #d2691e 50%, #d2691e 100%); image-rendering: pixelated; }
+  .bg-pixel-mushroom { background: linear-gradient(180deg, #ff69b4 0%, #ff69b4 50%, #8b4513 50%, #8b4513 100%); image-rendering: pixelated; }
+
   header { width:100%; max-width:640px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
   h1 { font-size: 22px; letter-spacing: 1px; background: linear-gradient(90deg,#6ee7ff,#a78bfa,#f472b6); -webkit-background-clip: text; background-clip: text; color: transparent; }
   
@@ -89,7 +96,7 @@
   .card-cost { font-size: 13px; color: var(--gold); font-weight: 600; }
   .card-level { font-size: 12px; color: #a5b4fc; font-weight: 700; background: rgba(165,180,252,0.12); padding: 5px 10px; border-radius: 8px; }
   
-  .skin-preview, .bg-preview { width: 60px; height: 60px; border-radius: 12px; background-size: cover; background-position: center; border: 2px solid rgba(255,255,255,0.2); flex-shrink: 0; }
+  .skin-preview, .bg-preview { width: 60px; height: 60px; border-radius: 12px; background-size: cover; background-position: center; border: 2px solid rgba(255,255,255,0.2); flex-shrink: 0; image-rendering: pixelated; }
   
   .lb-row { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; font-size: 14px; backdrop-filter: blur(5px); }
   .lb-row.me { background: rgba(110,231,255,0.15); border-color: rgba(110,231,255,0.5); }
@@ -110,7 +117,7 @@
   .modal input { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); border-radius: 10px; padding: 12px; font-size: 16px; color: var(--text); }
 </style>
 </head>
-<body class="bg-classic" id="mainBody">
+<body id="mainBody">
 
 <header>
   <h1 id="uiTitle">ТАПАЛКА</h1>
@@ -253,7 +260,13 @@
     { id: 'forest', name: 'Лес', price: 100000, css: 'linear-gradient(180deg, #134e5e 0%, #71b280 100%)', class: 'bg-forest' },
     { id: 'space', name: 'Космос', price: 250000, css: 'linear-gradient(180deg, #000000 0%, #434343 100%)', class: 'bg-space' },
     { id: 'neon', name: 'Неон', price: 500000, css: 'linear-gradient(45deg, #ff00cc, #333399)', class: 'bg-neon' },
-    { id: 'lava', name: 'Лава', price: 1000000, css: 'linear-gradient(180deg, #870000 0%, #190a05 100%)', class: 'bg-lava' }
+    { id: 'lava', name: 'Лава', price: 1000000, css: 'linear-gradient(180deg, #870000 0%, #190a05 100%)', class: 'bg-lava' },
+    { id: 'pixel-mountain', name: 'Пиксельные горы', price: 150000, css: 'linear-gradient(180deg, #6eb6ff 0%, #6eb6ff 50%, #3e7c3e 50%, #3e7c3e 100%)', class: 'bg-pixel-mountain' },
+    { id: 'pixel-night', name: 'Пиксельная ночь', price: 200000, css: 'linear-gradient(180deg, #000033 0%, #000033 60%, #1a0033 60%, #1a0033 100%)', class: 'bg-pixel-night' },
+    { id: 'pixel-city', name: 'Пиксельный город', price: 300000, css: 'linear-gradient(180deg, #2b2b2b 0%, #2b2b2b 50%, #555 50%, #555 100%)', class: 'bg-pixel-city' },
+    { id: 'pixel-ocean', name: 'Пиксельный океан', price: 400000, css: 'linear-gradient(180deg, #00bfff 0%, #00bfff 50%, #00008b 50%, #00008b 100%)', class: 'bg-pixel-ocean' },
+    { id: 'pixel-desert', name: 'Пиксельная пустыня', price: 600000, css: 'linear-gradient(180deg, #ffd700 0%, #ffd700 50%, #d2691e 50%, #d2691e 100%)', class: 'bg-pixel-desert' },
+    { id: 'pixel-mushroom', name: 'Пиксельные грибы', price: 800000, css: 'linear-gradient(180deg, #ff69b4 0%, #ff69b4 50%, #8b4513 50%, #8b4513 100%)', class: 'bg-pixel-mushroom' }
   ];
 
   const UPGRADES = [
@@ -267,7 +280,7 @@
     { id:'auto3',  baseCost:500000, effect:30, type:'auto',  icon:'🌌', mult:1.2 },
   ];
 
-  const SAVE_KEY = 'clicker_tg_v31';
+  const SAVE_KEY = 'clicker_tg_v33';
   let state;
   try { state = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); }
   catch (e) { state = null; }
